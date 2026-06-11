@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toTimecode } from '../../lib/ids';
 import { useStore } from '../../state/store';
 
@@ -10,9 +10,19 @@ export function AnimaticPlayer() {
   const [playing, setPlaying] = useState(true);
   const [elapsedInShot, setElapsedInShot] = useState(0);
   const raf = useRef(0);
-  const last = useRef(performance.now());
+  const last = useRef(0);
 
-  const shot = shots[index];
+  // shots can shrink while the player is open — clamp at render time
+  const safeIndex = Math.min(index, shots.length - 1);
+  const shot = shots[safeIndex];
+
+  const skip = useCallback(
+    (dir: 1 | -1) => {
+      setIndex((i) => Math.min(Math.max(Math.min(i, shots.length - 1) + dir, 0), shots.length - 1));
+      setElapsedInShot(0);
+    },
+    [shots.length],
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -26,13 +36,7 @@ export function AnimaticPlayer() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shots.length]);
-
-  const skip = (dir: 1 | -1) => {
-    setIndex((i) => Math.min(Math.max(i + dir, 0), shots.length - 1));
-    setElapsedInShot(0);
-  };
+  }, [skip, setPlayerOpen]);
 
   useEffect(() => {
     last.current = performance.now();
@@ -43,8 +47,8 @@ export function AnimaticPlayer() {
         setElapsedInShot((e) => {
           const next = e + dt;
           if (next >= shot.durationSec) {
-            if (index < shots.length - 1) {
-              setIndex(index + 1);
+            if (safeIndex < shots.length - 1) {
+              setIndex(safeIndex + 1);
               return 0;
             }
             setPlaying(false);
@@ -57,19 +61,19 @@ export function AnimaticPlayer() {
     };
     raf.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf.current);
-  }, [playing, index, shot, shots.length]);
+  }, [playing, safeIndex, shot, shots.length]);
 
   if (!shot) return null;
 
   const elapsedTotal =
-    shots.slice(0, index).reduce((acc, s) => acc + s.durationSec, 0) + elapsedInShot;
+    shots.slice(0, safeIndex).reduce((acc, s) => acc + s.durationSec, 0) + elapsedInShot;
   const totalSec = shots.reduce((acc, s) => acc + s.durationSec, 0);
 
   return (
-    <div className="player" role="dialog" aria-label="Animatic player">
+    <div className="player" role="dialog" aria-modal="true" aria-label="Animatic player">
       <div className="player-stage">
         <img
-          key={`${shot.id}-${index}`}
+          key={`${shot.id}-${safeIndex}`}
           src={shot.thumbnail}
           alt={`Shot ${shot.code}`}
           style={{ ['--shot-duration' as string]: `${shot.durationSec}s` }}
@@ -81,8 +85,9 @@ export function AnimaticPlayer() {
         </button>
         <button
           className="btn btn-accent"
+          autoFocus
           onClick={() => {
-            if (!playing && index === shots.length - 1 && elapsedInShot >= shot.durationSec) {
+            if (!playing && safeIndex === shots.length - 1 && elapsedInShot >= shot.durationSec) {
               setIndex(0);
               setElapsedInShot(0);
             }
@@ -112,7 +117,11 @@ export function AnimaticPlayer() {
             <div
               style={{
                 width:
-                  i < index ? '100%' : i === index ? `${(elapsedInShot / s.durationSec) * 100}%` : '0%',
+                  i < safeIndex
+                    ? '100%'
+                    : i === safeIndex
+                      ? `${(elapsedInShot / s.durationSec) * 100}%`
+                      : '0%',
               }}
             />
           </div>

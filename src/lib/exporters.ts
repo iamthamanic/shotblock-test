@@ -89,6 +89,12 @@ function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/** Thumbnails come from canvas capture; anything else (e.g. a crafted
+ *  project file) is dropped rather than injected into the sheet. */
+export function safeThumbnail(src: string): string | null {
+  return src.startsWith('data:image/') ? src : null;
+}
+
 /**
  * Printable storyboard sheet: 6-up (2×3) panels with shot code, size,
  * lens/angle, movement, action and timing — print to PDF from the browser.
@@ -105,11 +111,12 @@ export function storyboardSheetHTML(
       const { prompt } = promptForShot(shot, scene, model);
       const start = toTimecode(runningSec);
       runningSec += shot.durationSec;
+      const thumb = safeThumbnail(shot.thumbnail);
       return `
       <article class="panel">
         <div class="frame">${
-          shot.thumbnail
-            ? `<img src="${shot.thumbnail}" alt="Shot ${esc(shot.code)}" />`
+          thumb
+            ? `<img src="${esc(thumb)}" alt="Shot ${esc(shot.code)}" />`
             : '<div class="empty">no frame</div>'
         }</div>
         <header>

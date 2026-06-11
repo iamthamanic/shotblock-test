@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { PerspectiveCamera } from '@react-three/drei';
 import type { PerspectiveCamera as ThreePerspectiveCamera } from 'three';
@@ -41,6 +41,11 @@ export function CameraPreview() {
   const captureShot = useStore((s) => s.captureShot);
 
   const cam = cameras.find((c) => c.id === activeCameraId) ?? cameras[0];
+
+  // drop the renderer handle when this preview unmounts
+  useEffect(() => () => {
+    previewGl.current = null;
+  }, []);
 
   const analysis = useMemo(() => (cam ? analyzeShot(cam, actors) : null), [cam, actors]);
 

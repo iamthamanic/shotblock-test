@@ -102,4 +102,15 @@ describe('bundle + sheet outputs', () => {
     expect(html).not.toContain('<script>alert');
     expect(html).toContain('&lt;script&gt;');
   });
+
+  test('sheet drops non-data-URL thumbnails (crafted project files)', () => {
+    const evil = { ...shot, thumbnail: '" onerror="alert(1)' };
+    const html = storyboardSheetHTML([evil], scene, 'generic');
+    expect(html).not.toContain('onerror');
+    expect(html).toContain('no frame');
+    const js = { ...shot, thumbnail: 'javascript:alert(1)' };
+    expect(storyboardSheetHTML([js], scene, 'generic')).not.toContain('javascript:');
+    const good = { ...shot, thumbnail: 'data:image/jpeg;base64,abc' };
+    expect(storyboardSheetHTML([good], scene, 'generic')).toContain('data:image/jpeg;base64,abc');
+  });
 });

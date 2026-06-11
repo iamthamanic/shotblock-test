@@ -31,11 +31,23 @@ export function ExportDialog() {
 
   return (
     <div className="modal-backdrop" onClick={() => setExportOpen(false)}>
-      <div className="modal" style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={() => setExportOpen(false)} aria-label="Close">
+      <div
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="export-title"
+        style={{ position: 'relative' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          className="modal-close"
+          autoFocus
+          onClick={() => setExportOpen(false)}
+          aria-label="Close"
+        >
           ✕
         </button>
-        <h2>
+        <h2 id="export-title">
           Export <b>{shots.length}</b> shots
         </h2>
 

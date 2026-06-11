@@ -65,6 +65,7 @@ function ShotCard({
             className="shot-action"
             value={shot.action}
             placeholder="action / beat…"
+            aria-label={`Action for shot ${shot.code}`}
             onChange={(e) => updateShot(shot.id, { action: e.target.value })}
           />
         </div>

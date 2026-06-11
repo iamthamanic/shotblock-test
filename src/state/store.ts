@@ -130,13 +130,63 @@ function defaultScene(): SceneMeta {
   };
 }
 
+const finite = (v: unknown, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+
+/**
+ * Minimal runtime guards over untrusted project JSON (file load or
+ * localStorage): clamp the numbers that drive geometry/timing, and drop
+ * thumbnails that are not canvas-captured data URLs.
+ */
+function sanitizeProject(p: PersistedProject): PersistedProject | null {
+  if (!Array.isArray(p.actors) || !Array.isArray(p.cameras)) return null;
+  return {
+    ...p,
+    actors: p.actors.map((a) => ({
+      ...a,
+      x: finite(a.x, 0),
+      z: finite(a.z, 0),
+      rotY: finite(a.rotY, 0),
+      height: Math.min(Math.max(finite(a.height, 1.75), 0.3), 3),
+    })),
+    props: (Array.isArray(p.props) ? p.props : []).map((pr) => ({
+      ...pr,
+      x: finite(pr.x, 0),
+      z: finite(pr.z, 0),
+      rotY: finite(pr.rotY, 0),
+      w: Math.max(finite(pr.w, 1), 0.05),
+      d: Math.max(finite(pr.d, 1), 0.05),
+      h: Math.max(finite(pr.h, 1), 0.05),
+    })),
+    cameras: p.cameras.map((c) => ({
+      ...c,
+      x: finite(c.x, 0),
+      y: finite(c.y, 1.6),
+      z: finite(c.z, 3),
+      tx: finite(c.tx, 0),
+      ty: finite(c.ty, 1.4),
+      tz: finite(c.tz, 0),
+      roll: Math.min(Math.max(finite(c.roll, 0), -90), 90),
+      focal: Math.min(Math.max(finite(c.focal, 35), 4), 1200),
+      aperture: Math.min(Math.max(finite(c.aperture, 2.8), 0.7), 32),
+    })),
+    shots: (Array.isArray(p.shots) ? p.shots : []).map((sh) => ({
+      ...sh,
+      durationSec: Math.min(Math.max(finite(sh.durationSec, 2), 0.25), 600),
+      thumbnail:
+        typeof sh.thumbnail === 'string' && sh.thumbnail.startsWith('data:image/')
+          ? sh.thumbnail
+          : '',
+      action: typeof sh.action === 'string' ? sh.action : '',
+    })),
+  };
+}
+
 function loadPersisted(): PersistedProject | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const p = JSON.parse(raw) as PersistedProject;
-    if (!Array.isArray(p.actors) || !Array.isArray(p.cameras)) return null;
-    return p;
+    return sanitizeProject(JSON.parse(raw) as PersistedProject);
   } catch {
     return null;
   }
@@ -326,8 +376,8 @@ export const useStore = create<ShotblockState>((set, get) => ({
 
   loadProject: (json) => {
     try {
-      const p = JSON.parse(json) as PersistedProject;
-      if (!Array.isArray(p.actors) || !Array.isArray(p.cameras)) return false;
+      const p = sanitizeProject(JSON.parse(json) as PersistedProject);
+      if (!p) return false;
       set({
         actors: p.actors,
         props: p.props ?? [],
