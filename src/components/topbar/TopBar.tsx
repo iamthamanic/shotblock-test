@@ -14,12 +14,12 @@ import { exportReferencePack } from '../preview/referencePack';
 import type { OverlayFlags } from '../../lib/types';
 
 const OVERLAY_KEYS: Array<{ key: keyof OverlayFlags; label: string }> = [
-  { key: 'thirds', label: 'thirds' },
-  { key: 'safe', label: 'safe' },
+  { key: 'thirds', label: '三分线' },
+  { key: 'safe', label: '安全框' },
   { key: 'axis', label: '180°' },
-  { key: 'eyelines', label: 'eyelines' },
-  { key: 'paths', label: 'paths' },
-  { key: 'labels', label: 'labels' },
+  { key: 'eyelines', label: '视线' },
+  { key: 'paths', label: '路径' },
+  { key: 'labels', label: '标签' },
 ];
 
 function Menu({
@@ -159,12 +159,12 @@ export function TopBar() {
       </div>
 
       <Menu
-        label="File"
+        label="文件"
         items={[
-          { label: 'New Project', onClick: newProject },
-          { label: 'Load Sample Project', onClick: loadSample },
+          { label: '新建项目', onClick: newProject },
+          { label: '载入示例项目', onClick: loadSample },
           {
-            label: 'Export Project JSON',
+            label: '导出项目 JSON',
             onClick: () =>
               downloadText(
                 `${scene.projectName.replace(/[^\w-]+/g, '_') || 'shotblock'}.json`,
@@ -172,37 +172,37 @@ export function TopBar() {
                 'application/json',
               ),
           },
-          { label: 'Import Project JSON…', onClick: () => fileRef.current?.click() },
-          { label: 'Set 720° panorama…', onClick: () => panoRef.current?.click() },
+          { label: '导入项目 JSON…', onClick: () => fileRef.current?.click() },
+          { label: '设置 720° 全景…', onClick: () => panoRef.current?.click() },
           {
-            label: 'Clear panorama',
+            label: '清除全景',
             disabled: !scene.envPanorama,
             onClick: () => setScene({ envPanorama: '' }),
           },
         ]}
       />
       <Menu
-        label="Export"
+        label="导出"
         items={[
-          { label: 'AI prompts…', onClick: () => setExportOpen(true) },
+          { label: 'AI 提示词…', onClick: () => setExportOpen(true) },
           {
-            label: capturingAll ? 'Capturing…' : 'Capture all cameras → board',
+            label: capturingAll ? '截取中…' : '全机位一键上板',
             disabled: capturingAll || cameraCount === 0,
             onClick: handleCaptureAll,
           },
           {
-            label: packing ? 'Packing…' : 'Consistency reference pack (.zip)',
+            label: packing ? '打包中…' : '一致性参考包 (.zip)',
             disabled: packing || cameraCount === 0,
             onClick: handleReferencePack,
           },
           {
-            label: 'Printable storyboard sheet',
+            label: '可打印分镜表',
             disabled: shots.length === 0,
             onClick: () =>
               openPrintableSheet(storyboardSheetHTML(shots, scene, scene.targetModel)),
           },
           {
-            label: 'Prompts .md',
+            label: '提示词 .md',
             disabled: shots.length === 0,
             onClick: () =>
               downloadText(
@@ -212,7 +212,7 @@ export function TopBar() {
               ),
           },
           {
-            label: 'Shot list JSON (agents)',
+            label: '镜头清单 JSON (Agent)',
             disabled: shots.length === 0,
             onClick: () =>
               downloadText(
@@ -251,28 +251,28 @@ export function TopBar() {
         }}
       />
 
-      <div className="seg" role="group" aria-label="View mode">
+      <div className="seg" role="group" aria-label="视图模式">
         <button className={viewMode === '3d' ? 'active' : ''} onClick={() => setViewMode('3d')}>
           3D
         </button>
         <button className={viewMode === 'top' ? 'active' : ''} onClick={() => setViewMode('top')}>
-          Top
+          俯视
         </button>
       </div>
-      <div className="seg" role="group" aria-label="Gizmo mode">
+      <div className="seg" role="group" aria-label="操作模式">
         <button className={gizmoMode === 'move' ? 'active' : ''} onClick={() => setGizmoMode('move')}>
-          Move
+          移动
         </button>
         <button className={gizmoMode === 'rotate' ? 'active' : ''} onClick={() => setGizmoMode('rotate')}>
-          Rotate
+          旋转
         </button>
       </div>
 
       <select
         value={scene.aspectId}
         onChange={(e) => setScene({ aspectId: e.target.value })}
-        aria-label="Delivery aspect ratio"
-        title="Delivery aspect ratio"
+        aria-label="成片画幅"
+        title="成片画幅"
       >
         {ASPECT_PRESETS.map((a) => (
           <option key={a.id} value={a.id}>
@@ -295,10 +295,10 @@ export function TopBar() {
 
       <span className="spacer" />
       <button className="btn" onClick={() => setPlayerOpen(true)} disabled={shots.length === 0}>
-        ▶ Animatic
+        ▶ 动态分镜
       </button>
       <button className="btn btn-accent" onClick={() => setExportOpen(true)}>
-        Export
+        导出
       </button>
     </header>
   );

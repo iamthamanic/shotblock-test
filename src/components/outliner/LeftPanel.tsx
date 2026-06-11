@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AssetLibrary } from './AssetLibrary';
 import { useStore } from '../../state/store';
+import { POSE_LABELS } from '../../lib/pose';
 import { PROP_DEFAULTS, PROP_LIBRARY } from '../../state/presets';
 import type { PropKind, Selection } from '../../lib/types';
 
@@ -71,7 +72,7 @@ function OutlinerRow({
           className="outliner-rename"
           value={draft}
           autoFocus
-          aria-label={`Rename ${name}`}
+          aria-label={`重命名 ${name}`}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commitRename}
           onKeyDown={(e) => {
@@ -82,7 +83,7 @@ function OutlinerRow({
       ) : (
         <button
           className="outliner-name"
-          title="Double-click to rename"
+          title="双击重命名"
           onClick={() => {
             select(sel);
             if (sel.type === 'camera') setActiveCamera(sel.id);
@@ -100,17 +101,17 @@ function OutlinerRow({
       {hidden !== undefined && (
         <button
           className="icon-btn"
-          title={hidden ? 'Show in viewport' : 'Hide in viewport'}
+          title={hidden ? '在视口中显示' : '在视口中隐藏'}
           aria-pressed={hidden}
           onClick={() => patchEntity({ hidden: !hidden })}
         >
           {hidden ? '○' : '◉'}
         </button>
       )}
-      <button className="icon-btn" title="Duplicate" onClick={() => duplicateEntity(sel)}>
+      <button className="icon-btn" title="复制" onClick={() => duplicateEntity(sel)}>
         ⧉
       </button>
-      <button className="icon-btn" title="Delete" onClick={() => removeEntity(sel)}>
+      <button className="icon-btn" title="删除" onClick={() => removeEntity(sel)}>
         ✕
       </button>
     </div>
@@ -138,13 +139,13 @@ export function LeftPanel() {
 
   return (
     <aside className="left-panel">
-      <h3 className="panel-h">Add</h3>
+      <h3 className="panel-h">添加</h3>
       <div className="add-row">
         <button className="btn add-main" onClick={addActor}>
-          ＋ Character
+          ＋ 角色
         </button>
         <button className="btn add-main" onClick={addCamera}>
-          ＋ Camera
+          ＋ 机位
         </button>
       </div>
       <div className="add-grid">
@@ -156,27 +157,27 @@ export function LeftPanel() {
         ))}
         <button className="add-prop add-more" onClick={() => setMoreProps(!moreProps)}>
           <span>{moreProps ? '−' : '…'}</span>
-          {moreProps ? 'less' : 'more'}
+          {moreProps ? '收起' : '更多'}
         </button>
       </div>
 
-      <h3 className="panel-h">Scene</h3>
+      <h3 className="panel-h">场景</h3>
       <div className="outliner">
-        <p className="outliner-group">Characters</p>
+        <p className="outliner-group">角色</p>
         {actors.map((a) => (
           <OutlinerRow
             key={a.id}
             sel={{ type: 'actor', id: a.id }}
             name={a.name}
-            meta={a.pose === 'standing' ? '' : a.pose}
+            meta={a.pose === 'standing' ? '' : POSE_LABELS[a.pose]}
             hidden={a.hidden ?? false}
           />
         ))}
-        <p className="outliner-group">Props & set</p>
+        <p className="outliner-group">道具与布景</p>
         {props.map((p) => (
           <OutlinerRow key={p.id} sel={{ type: 'prop', id: p.id }} name={p.name} hidden={p.hidden ?? false} />
         ))}
-        <p className="outliner-group">Cameras</p>
+        <p className="outliner-group">机位</p>
         {cameras.map((c) => (
           <OutlinerRow
             key={c.id}
@@ -188,17 +189,17 @@ export function LeftPanel() {
         ))}
       </div>
 
-      <h3 className="panel-h">My models</h3>
+      <h3 className="panel-h">我的模型</h3>
       <AssetLibrary />
 
-      <h3 className="panel-h">Axis of action (180°)</h3>
+      <h3 className="panel-h">轴线 (180°)</h3>
       <div className="axis-tools">
         <select
           value={axisAId ?? ''}
           onChange={(e) => setAxis(e.target.value || null, axisBId)}
-          aria-label="Axis subject A"
+          aria-label="轴线主体 A"
         >
-          <option value="">Subject A…</option>
+          <option value="">主体 A…</option>
           {actors.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
@@ -208,9 +209,9 @@ export function LeftPanel() {
         <select
           value={axisBId ?? ''}
           onChange={(e) => setAxis(axisAId, e.target.value || null)}
-          aria-label="Axis subject B"
+          aria-label="轴线主体 B"
         >
-          <option value="">Subject B…</option>
+          <option value="">主体 B…</option>
           {actors.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
@@ -220,24 +221,24 @@ export function LeftPanel() {
         <div className="axis-btns">
           <button
             className={`chip ${sideLocked ? 'active' : ''}`}
-            title="Lock the working side of the line to the active camera's current side"
+            title="将轴线工作侧锁定到当前机位所在侧"
             onClick={toggleSideLock}
           >
-            {sideLocked ? '🔒 locked' : 'lock side'}
+            {sideLocked ? '🔒 已锁定' : '锁定侧'}
           </button>
-          <button className="chip" title="Re-establish the working side from the active camera" onClick={reestablishSide}>
-            ↻ re-establish
+          <button className="chip" title="以当前机位重新确立工作侧" onClick={reestablishSide}>
+            ↻ 重新确立
           </button>
           <button
             className="chip chip-accent"
-            title="Generate standard dialogue coverage cameras"
+            title="一键生成标准对话覆盖机位"
             onClick={generateCoverageCams}
             disabled={!axisAId || !axisBId}
           >
-            ✚ coverage
+            ✚ 覆盖机位
           </button>
         </div>
-        {sideLocked && <p className="axis-note">Side locked — crossing cameras will warn.</p>}
+        {sideLocked && <p className="axis-note">已锁定工作侧 — 越轴机位会收到警告。</p>}
       </div>
     </aside>
   );

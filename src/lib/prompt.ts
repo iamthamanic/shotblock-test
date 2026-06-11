@@ -149,15 +149,41 @@ export interface KeyLightPreset {
  * a real light from the same direction for previewing.
  */
 export const KEY_LIGHT_PRESETS: Record<string, KeyLightPreset> = {
-  none: { label: '— none —', phrase: '', az: 0, el: 0 },
-  front: { label: 'Front (flat)', phrase: 'flat front key light on the camera axis', az: 0, el: 18 },
-  rembrandtL: { label: 'Rembrandt L', phrase: 'Rembrandt key from camera-left, 45° high', az: 45, el: 45 },
-  rembrandtR: { label: 'Rembrandt R', phrase: 'Rembrandt key from camera-right, 45° high', az: -45, el: 45 },
-  sideL: { label: 'Side L (split)', phrase: 'hard side key from camera-left, split lighting', az: 90, el: 20 },
-  sideR: { label: 'Side R (split)', phrase: 'hard side key from camera-right, split lighting', az: -90, el: 20 },
-  rim: { label: 'Backlight rim', phrase: 'key behind the subject, strong rim light silhouette', az: 180, el: 35 },
-  top: { label: 'Top (butterfly)', phrase: 'top key light straight down, butterfly shadows', az: 0, el: 80 },
-  under: { label: 'Underlight', phrase: 'underlight from below the face, unsettling horror feel', az: 0, el: -35 },
+  none: { label: '— 无 —', phrase: '', az: 0, el: 0 },
+  front: { label: '正面平光', phrase: 'flat front key light on the camera axis', az: 0, el: 18 },
+  rembrandtL: { label: '伦勃朗光·左', phrase: 'Rembrandt key from camera-left, 45° high', az: 45, el: 45 },
+  rembrandtR: { label: '伦勃朗光·右', phrase: 'Rembrandt key from camera-right, 45° high', az: -45, el: 45 },
+  sideL: { label: '侧光·左（阴阳脸）', phrase: 'hard side key from camera-left, split lighting', az: 90, el: 20 },
+  sideR: { label: '侧光·右（阴阳脸）', phrase: 'hard side key from camera-right, split lighting', az: -90, el: 20 },
+  rim: { label: '逆光轮廓', phrase: 'key behind the subject, strong rim light silhouette', az: 180, el: 35 },
+  top: { label: '顶光（蝶光）', phrase: 'top key light straight down, butterfly shadows', az: 0, el: 80 },
+  under: { label: '底光（恐怖感）', phrase: 'underlight from below the face, unsettling horror feel', az: 0, el: -35 },
+};
+
+/** Chinese display names for lighting mood presets; prompt values stay English. */
+export const LIGHTING_LABELS: Record<string, string> = {
+  goldenHour: '黄金时刻',
+  midday: '正午烈日',
+  overcast: '阴天柔光',
+  nightStreet: '夜晚街灯',
+  neon: '霓虹夜景',
+  moonlight: '冷月光',
+  windowSoft: '窗边柔光',
+  lowKey: '低调暗部',
+  backlit: '强逆光',
+  volumetric: '体积光',
+};
+
+/** Chinese display names for style presets; prompt values stay English. */
+export const STYLE_LABELS: Record<string, string> = {
+  cinematic35: '电影 35mm',
+  documentary: '纪录片 16mm',
+  anamorphic: '变形宽银幕',
+  neoNoir: '新黑色电影',
+  tealOrange: '青橙大片调',
+  cyberpunk: '赛博朋克',
+  dreamlike: '梦境朦胧',
+  animation3d: '3D 动画风',
 };
 
 export const STYLE_PRESETS: Record<string, string> = {

@@ -41,7 +41,7 @@ export function AssetLibrary() {
       addModelProp(meta.id, meta.name, { w: size.x, d: size.z, h: size.y });
       refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Import failed');
+      setError(e instanceof Error ? e.message : '导入失败');
     } finally {
       setBusy(false);
     }
@@ -70,7 +70,7 @@ export function AssetLibrary() {
         }}
       />
       <button className="btn add-main" disabled={busy} onClick={() => fileRef.current?.click()}>
-        {busy ? 'Importing…' : '＋ Import .glb'}
+        {busy ? '导入中…' : '＋ 导入 .glb 模型'}
       </button>
       {error && (
         <p className="asset-error" role="alert">
@@ -83,12 +83,12 @@ export function AssetLibrary() {
             {a.name}
             <span className="outliner-meta">{a.sizeKB > 1024 ? `${(a.sizeKB / 1024).toFixed(1)}MB` : `${a.sizeKB}KB`}</span>
           </span>
-          <button className="icon-btn" title="Place in scene" onClick={() => void place(a)}>
+          <button className="icon-btn" title="放入场景" onClick={() => void place(a)}>
             ＋
           </button>
           <button
             className="icon-btn"
-            title="Delete from library"
+            title="从资产库删除"
             onClick={() => {
               void deleteAsset(a.id).then(refresh);
             }}
@@ -98,7 +98,7 @@ export function AssetLibrary() {
         </div>
       ))}
       <p className="asset-sources">
-        CC0 models:{' '}
+        CC0 免费模型:{' '}
         {CC0_SOURCES.map((s, i) => (
           <span key={s.url}>
             {i > 0 && ' · '}

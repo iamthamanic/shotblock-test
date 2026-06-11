@@ -119,7 +119,7 @@ export function CameraPreview() {
   if (!live || !cam) {
     return (
       <div className="preview-wrap">
-        <p className="inspector-empty">Add a camera to see its frame.</p>
+        <p className="inspector-empty">添加机位后可查看取景。</p>
       </div>
     );
   }
@@ -133,24 +133,24 @@ export function CameraPreview() {
 
   const lineHud =
     lineStatus.kind === 'cross' ? (
-      <span className="hud-pill hud-line cross">⚠ CROSSES LINE vs {lineStatus.prevCode}</span>
+      <span className="hud-pill hud-line cross">⚠ 越轴 vs {lineStatus.prevCode}</span>
     ) : lineStatus.kind === 'neutral' ? (
-      <span className="hud-pill hud-line neutral">ON AXIS · neutral</span>
+      <span className="hud-pill hud-line neutral">轴上 · 中性</span>
     ) : lineStatus.kind === 'ok' ? (
       <span className="hud-pill hud-line ok">180° OK</span>
     ) : lineStatus.kind === 'first' ? (
-      <span className="hud-pill hud-line neutral">180° sets here</span>
+      <span className="hud-pill hud-line neutral">180° 在此确立</span>
     ) : null;
 
   return (
     <div className={`preview-wrap ${previewLarge ? 'preview-large' : ''}`}>
       <div className="preview-head">
-        <span className="preview-title">Camera preview</span>
+        <span className="preview-title">机位预览</span>
         <select
           className="preview-cam-select"
           value={live.id}
           onChange={(e) => setActiveCamera(e.target.value)}
-          aria-label="Active camera"
+          aria-label="当前机位"
         >
           {cameras.map((c) => (
             <option key={c.id} value={c.id}>
@@ -160,7 +160,7 @@ export function CameraPreview() {
         </select>
         <button
           className="icon-btn"
-          title={previewLarge ? 'Smaller preview' : 'Larger preview'}
+          title={previewLarge ? '缩小预览' : '放大预览'}
           onClick={() => setPreviewLarge(!previewLarge)}
         >
           {previewLarge ? '⊟' : '⊞'}
@@ -188,7 +188,7 @@ export function CameraPreview() {
             <b>{analysis?.band.code}</b> {analysis?.band.name}
           </span>
           {lineHud}
-          {jumpRisk && <span className="hud-pill hud-jump">30° jump-cut risk</span>}
+          {jumpRisk && <span className="hud-pill hud-jump">30° 跳切风险</span>}
           <span className="hud-pill hud-lens">
             {cam.focal}mm f/{cam.aperture} ·{' '}
             {analysis ? ANGLE_WORDS[analysis.angle].split(' ')[0].replace(',', '') : ''}
@@ -198,13 +198,13 @@ export function CameraPreview() {
               ? `${analysis.depthM.toFixed(1)}m · dof ${
                   analysis.dof.totalM === Infinity ? '∞' : `${analysis.dof.totalM.toFixed(2)}m`
                 }`
-              : 'no subject'}
+              : '无主体'}
           </span>
         </div>
       </div>
 
       {hasMarks && (
-        <div className="motion-scrub" title="Preview the camera move between marks A and B">
+        <div className="motion-scrub" title="预览 A→B 两点之间的运镜">
           <span className="mark-badge">A</span>
           <input
             type="range"
@@ -213,7 +213,7 @@ export function CameraPreview() {
             step={0.005}
             value={motionScrub}
             onChange={(e) => setMotionScrub(Number(e.target.value))}
-            aria-label="Motion scrub between marks A and B"
+            aria-label="A→B 运镜推杆"
           />
           <span className="mark-badge">B</span>
           <span className="scrub-pct">{Math.round(motionScrub * 100)}%</span>
@@ -222,7 +222,7 @@ export function CameraPreview() {
 
       <div className="capture-row">
         <button className="btn btn-accent capture-btn" onClick={handleCapture}>
-          ⏺ Capture shot
+          ⏺ 捕捉镜头
         </button>
       </div>
     </div>

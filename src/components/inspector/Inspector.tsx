@@ -4,9 +4,9 @@ import { CameraPanel } from './CameraPanel';
 import { ShotPanel } from './ShotPanel';
 
 const TABS = [
-  { id: 'object', label: 'Object' },
-  { id: 'camera', label: 'Camera' },
-  { id: 'shot', label: 'Shot' },
+  { id: 'object', label: '物体' },
+  { id: 'camera', label: '机位' },
+  { id: 'shot', label: '镜头' },
 ] as const;
 
 export function Inspector() {
@@ -36,22 +36,22 @@ export function Inspector() {
         <>
           {!selection && (
             <p className="inspector-empty">
-              Select an actor or prop in the viewport or scene list.
+              在视口或场景列表中选择角色或道具。
               <br />
               <br />
-              · drag entities to block the scene
+              · 拖拽实体进行走位编排
               <br />
-              · Rotate mode spins them in place
+              · 旋转模式可原地转向
               <br />
-              · ⏺ capture builds your storyboard
+              · ⏺ 捕捉镜头生成故事板
             </p>
           )}
           {selection?.type === 'actor' && <ActorPanel id={selection.id} />}
           {selection?.type === 'prop' && <PropPanel id={selection.id} />}
-          {selection?.type === 'camera' && <p className="inspector-empty">Camera selected — see the Camera tab.</p>}
+          {selection?.type === 'camera' && <p className="inspector-empty">已选中机位 — 请切换到「机位」标签。</p>}
           {selection && selection.type !== 'camera' && (
             <button className="btn btn-danger" style={{ marginTop: 12 }} onClick={removeSelected}>
-              Delete {selection.type}
+              删除{selection.type === 'actor' ? '角色' : '道具'}
             </button>
           )}
         </>
@@ -61,7 +61,7 @@ export function Inspector() {
         (activeCameraId ? (
           <CameraPanel id={activeCameraId} />
         ) : (
-          <p className="inspector-empty">Add a camera first.</p>
+          <p className="inspector-empty">请先添加一个机位。</p>
         ))}
 
       {tab === 'shot' && <ShotPanel />}

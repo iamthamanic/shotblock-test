@@ -93,7 +93,7 @@ export function AnimaticPlayer({ embedded = false }: { embedded?: boolean }) {
       className={`player ${embedded ? 'player-embedded' : ''}`}
       role={embedded ? 'region' : 'dialog'}
       aria-modal={embedded ? undefined : 'true'}
-      aria-label="Animatic player"
+      aria-label="动态分镜播放器"
     >
       <div className="player-stage">
         <img
@@ -117,7 +117,7 @@ export function AnimaticPlayer({ embedded = false }: { embedded?: boolean }) {
             }
             setPlaying(!playing);
           }}
-          aria-label={playing ? 'Pause' : 'Play'}
+          aria-label={playing ? '暂停' : '播放'}
         >
           {playing ? '⏸' : '▶'}
         </button>
@@ -134,14 +134,14 @@ export function AnimaticPlayer({ embedded = false }: { embedded?: boolean }) {
         <button
           className="btn"
           disabled={exporting !== null}
-          title="Record the animatic to a WebM video (plays back in real time while recording)"
+          title="将动态分镜录制为 WebM 视频（录制时会实时播放一遍）"
           onClick={handleExport}
         >
           {exporting ? `⏺ ${exporting}` : '⬇ .webm'}
         </button>
         {!embedded && (
           <button className="btn" onClick={() => setPlayerOpen(false)}>
-            ✕ Close
+            ✕ 关闭
           </button>
         )}
       </div>

@@ -16,26 +16,26 @@ export interface PropDefaults {
 }
 
 export const PROP_DEFAULTS: Record<PropKind, PropDefaults> = {
-  cube: { label: 'Cube', w: 1, d: 1, h: 1, color: '#7a7367' },
-  cylinder: { label: 'Cylinder', w: 1, d: 1, h: 1.1, color: '#7a7367' },
-  table: { label: 'Table', w: 1.2, d: 0.8, h: 0.75, color: '#9c6644' },
-  chair: { label: 'Chair', w: 0.5, d: 0.5, h: 0.9, color: '#b08968' },
-  sofa: { label: 'Sofa', w: 2.1, d: 0.95, h: 0.8, color: '#6d597a' },
-  bed: { label: 'Bed', w: 1.6, d: 2.1, h: 0.55, color: '#8d6b94' },
-  counter: { label: 'Counter', w: 2.4, d: 0.65, h: 0.92, color: '#adb5bd' },
-  sink: { label: 'Sink', w: 0.6, d: 0.5, h: 0.95, color: '#ced4da' },
-  desk: { label: 'Desk', w: 1.5, d: 0.75, h: 0.74, color: '#7f5539' },
-  shelf: { label: 'Shelf', w: 1.4, d: 0.35, h: 1.9, color: '#6c584c' },
-  lamp: { label: 'Lamp', w: 0.35, d: 0.35, h: 1.5, color: '#ffd166' },
-  light: { label: 'Light', w: 0.3, d: 0.3, h: 2.2, color: '#fff3c4' },
-  door: { label: 'Door', w: 0.95, d: 0.12, h: 2.1, color: '#6c584c' },
-  window: { label: 'Window', w: 1.4, d: 0.1, h: 1.2, color: '#90e0ef' },
-  wall: { label: 'Wall', w: 4, d: 0.12, h: 2.6, color: '#6c757d' },
-  tree: { label: 'Tree', w: 1.4, d: 1.4, h: 3.2, color: '#588157' },
-  car: { label: 'Car', w: 1.8, d: 4.4, h: 1.45, color: '#495867' },
-  marker: { label: 'Marker', w: 0.5, d: 0.5, h: 0.02, color: '#e63946' },
-  crowd: { label: 'Crowd', w: 2.4, d: 2.4, h: 1.7, color: '#5e646e' },
-  model: { label: 'Model', w: 1, d: 1, h: 1, color: '#8d99ae' },
+  cube: { label: '方块', w: 1, d: 1, h: 1, color: '#7a7367' },
+  cylinder: { label: '圆柱', w: 1, d: 1, h: 1.1, color: '#7a7367' },
+  table: { label: '桌子', w: 1.2, d: 0.8, h: 0.75, color: '#9c6644' },
+  chair: { label: '椅子', w: 0.5, d: 0.5, h: 0.9, color: '#b08968' },
+  sofa: { label: '沙发', w: 2.1, d: 0.95, h: 0.8, color: '#6d597a' },
+  bed: { label: '床', w: 1.6, d: 2.1, h: 0.55, color: '#8d6b94' },
+  counter: { label: '台面', w: 2.4, d: 0.65, h: 0.92, color: '#adb5bd' },
+  sink: { label: '水槽', w: 0.6, d: 0.5, h: 0.95, color: '#ced4da' },
+  desk: { label: '书桌', w: 1.5, d: 0.75, h: 0.74, color: '#7f5539' },
+  shelf: { label: '架子', w: 1.4, d: 0.35, h: 1.9, color: '#6c584c' },
+  lamp: { label: '台灯', w: 0.35, d: 0.35, h: 1.5, color: '#ffd166' },
+  light: { label: '灯光', w: 0.3, d: 0.3, h: 2.2, color: '#fff3c4' },
+  door: { label: '门', w: 0.95, d: 0.12, h: 2.1, color: '#6c584c' },
+  window: { label: '窗', w: 1.4, d: 0.1, h: 1.2, color: '#90e0ef' },
+  wall: { label: '墙', w: 4, d: 0.12, h: 2.6, color: '#6c757d' },
+  tree: { label: '树', w: 1.4, d: 1.4, h: 3.2, color: '#588157' },
+  car: { label: '车', w: 1.8, d: 4.4, h: 1.45, color: '#495867' },
+  marker: { label: '地标', w: 0.5, d: 0.5, h: 0.02, color: '#e63946' },
+  crowd: { label: '群众', w: 2.4, d: 2.4, h: 1.7, color: '#5e646e' },
+  model: { label: '模型', w: 1, d: 1, h: 1, color: '#8d99ae' },
 };
 
 export const PROP_LIBRARY: PropKind[] = [
@@ -114,7 +114,7 @@ export function demoScene() {
   const ben = actor('Ben', ACTOR_COLORS[1], 0.9, 0.2, Math.PI / 2, { height: 1.82 });
   ava.lookTargetId = ben.id;
   ben.lookTargetId = ava.id;
-  const table = { ...makeProp('table', 1, 0, 0.1), name: 'Table' };
+  const table = { ...makeProp('table', 1, 0, 0.1), name: '桌子' };
   const camA = camera('CAM A', {
     x: -2.2,
     y: 1.55,
@@ -138,16 +138,16 @@ export function sampleProject() {
   dan.lookTargetId = maya.id;
 
   const props: PropItem[] = [
-    { ...makeProp('table', 1, 0.2, 0.3), name: 'Kitchen Table' },
-    { ...makeProp('chair', 1, 1.5, 0.3), name: 'Chair 1', rotY: -Math.PI / 2 },
-    { ...makeProp('chair', 2, 0.2, 1.2), name: 'Chair 2', rotY: Math.PI },
-    { ...makeProp('counter', 1, -0.4, -2.4), name: 'Counter', w: 3 },
-    { ...makeProp('sink', 1, -1.1, -2.35), name: 'Sink' },
-    { ...makeProp('window', 1, 1.2, -2.84), name: 'Window' },
-    { ...makeProp('lamp', 1, 2.3, -2.2), name: 'Practical Lamp' },
-    { ...makeProp('wall', 1, 0, -2.92), name: 'Back Wall', w: 7 },
-    { ...makeProp('wall', 2, -3.1, -0.5, ), name: 'Side Wall', rotY: Math.PI / 2, w: 5.2 },
-    { ...makeProp('door', 1, 2.9, -2.88), name: 'Door' },
+    { ...makeProp('table', 1, 0.2, 0.3), name: '厨房餐桌' },
+    { ...makeProp('chair', 1, 1.5, 0.3), name: '椅子 1', rotY: -Math.PI / 2 },
+    { ...makeProp('chair', 2, 0.2, 1.2), name: '椅子 2', rotY: Math.PI },
+    { ...makeProp('counter', 1, -0.4, -2.4), name: '操作台', w: 3 },
+    { ...makeProp('sink', 1, -1.1, -2.35), name: '水槽' },
+    { ...makeProp('window', 1, 1.2, -2.84), name: '窗户' },
+    { ...makeProp('lamp', 1, 2.3, -2.2), name: '氛围台灯' },
+    { ...makeProp('wall', 1, 0, -2.92), name: '后墙', w: 7 },
+    { ...makeProp('wall', 2, -3.1, -0.5, ), name: '侧墙', rotY: Math.PI / 2, w: 5.2 },
+    { ...makeProp('door', 1, 2.9, -2.88), name: '门' },
   ];
 
   const camA = camera('CAM A', {

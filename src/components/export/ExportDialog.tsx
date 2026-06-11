@@ -43,16 +43,16 @@ export function ExportDialog() {
           className="modal-close"
           autoFocus
           onClick={() => setExportOpen(false)}
-          aria-label="Close"
+          aria-label="关闭"
         >
           ✕
         </button>
         <h2 id="export-title">
-          Export <b>{shots.length}</b> shots
+          导出 <b>{shots.length}</b> 个镜头
         </h2>
 
         <div className="export-section">
-          <h3>AI-ready prompts</h3>
+          <h3>AI 提示词</h3>
           <div className="field-row" style={{ marginBottom: 10 }}>
             {TARGET_MODELS.map((m) => (
               <button
@@ -68,7 +68,7 @@ export function ExportDialog() {
               style={{ marginLeft: 'auto' }}
               onClick={() => copy('all', promptBundleMarkdown(shots, scene, model))}
             >
-              {copied === 'all' ? '✓ Copied' : 'Copy all'}
+              {copied === 'all' ? '✓ 已复制' : '复制全部'}
             </button>
             <button
               className="btn"
@@ -83,7 +83,7 @@ export function ExportDialog() {
               ⬇ .md
             </button>
           </div>
-          {shots.length === 0 && <p className="inspector-empty">Capture shots first.</p>}
+          {shots.length === 0 && <p className="inspector-empty">请先捕捉镜头。</p>}
           {shots.map((shot) => {
             const { prompt, negativePrompt } = promptForShot(shot, scene, model);
             return (
@@ -91,7 +91,7 @@ export function ExportDialog() {
                 <div className="prompt-block-head">
                   {shot.code} · {shot.shotSize} · {shot.camera.focal}mm · {shot.durationSec}s
                   <button className="btn" onClick={() => copy(shot.id, prompt)}>
-                    {copied === shot.id ? '✓' : 'Copy'}
+                    {copied === shot.id ? '✓' : '复制'}
                   </button>
                 </div>
                 {prompt}
@@ -104,20 +104,20 @@ export function ExportDialog() {
         </div>
 
         <div className="export-section">
-          <h3>Storyboard sheet</h3>
+          <h3>分镜表</h3>
           <div className="field-row">
             <button
               className="btn btn-accent"
               disabled={shots.length === 0}
               onClick={() => openPrintableSheet(storyboardSheetHTML(shots, scene, model))}
             >
-              ⎙ Open printable 6-up sheet (print → PDF)
+              ⎙ 打开可打印 6 格分镜表（打印 → PDF）
             </button>
           </div>
         </div>
 
         <div className="export-section">
-          <h3>Project</h3>
+          <h3>项目</h3>
           <div className="field-row">
             <button
               className="btn"
@@ -125,10 +125,10 @@ export function ExportDialog() {
                 downloadText('shotblock-project.json', serialize(), 'application/json')
               }
             >
-              ⬇ Save project .json
+              ⬇ 保存项目 .json
             </button>
             <button className="btn" onClick={() => fileRef.current?.click()}>
-              ⬆ Load project
+              ⬆ 载入项目
             </button>
             <input
               ref={fileRef}

@@ -1,11 +1,11 @@
 import { useStore } from '../../state/store';
-import { clampRig, JOINT_DEFS, POSE_KEYS, resolveRig } from '../../lib/pose';
+import { clampRig, JOINT_DEFS, POSE_KEYS, POSE_LABELS, resolveRig } from '../../lib/pose';
 import type { Actor } from '../../lib/types';
 
 const deg = (rad: number) => Math.round((rad * 180) / Math.PI);
 const rad = (d: number) => (d * Math.PI) / 180;
 
-const JOINT_GROUPS = ['Body', 'Head', 'Left arm', 'Right arm', 'Left leg', 'Right leg'] as const;
+const JOINT_GROUPS = ['身体', '头部', '左臂', '右臂', '左腿', '右腿'] as const;
 
 /** Per-joint sliders over the resolved rig (libtv parity: 关节级控制). */
 function JointEditor({ actor, onChange }: { actor: Actor; onChange: (rig: Actor['rig']) => void }) {
@@ -13,7 +13,7 @@ function JointEditor({ actor, onChange }: { actor: Actor; onChange: (rig: Actor[
 
   return (
     <details className="joints">
-      <summary>Joints (fine-tune)</summary>
+      <summary>关节微调</summary>
       {JOINT_GROUPS.map((group) => (
         <fieldset className="joint-group" key={group}>
           <legend>{group}</legend>
@@ -36,7 +36,7 @@ function JointEditor({ actor, onChange }: { actor: Actor; onChange: (rig: Actor[
       ))}
       {actor.rig && (
         <button className="chip" onClick={() => onChange(undefined)}>
-          ↺ reset to preset
+          ↺ 重置为预设
         </button>
       )}
     </details>
@@ -56,27 +56,27 @@ export function ActorPanel({ id }: { id: string }) {
   return (
     <>
       <div className="field">
-        <label htmlFor="actor-name">Name</label>
+        <label htmlFor="actor-name">名称</label>
         <input id="actor-name" value={actor.name} onChange={(e) => updateActor(id, { name: e.target.value })} />
       </div>
       <div className="field">
-        <label>Pose</label>
+        <label>姿势</label>
         <div className="field-row pose-grid">
           {POSE_KEYS.map((p) => (
             <button
               key={p}
               className={`chip ${actor.pose === p ? 'active' : ''}`}
-              title={`Apply ${p} pose preset`}
+              title={`应用「${POSE_LABELS[p]}」姿势预设`}
               onClick={() => updateActor(id, { pose: p, rig: undefined })}
             >
-              {p}
+              {POSE_LABELS[p]}
             </button>
           ))}
         </div>
       </div>
       <JointEditor actor={actor} onChange={(rig) => updateActor(id, { rig })} />
       <div className="field">
-        <label htmlFor="actor-height">Height</label>
+        <label htmlFor="actor-height">身高</label>
         <input
           id="actor-height"
           type="range"
@@ -89,7 +89,7 @@ export function ActorPanel({ id }: { id: string }) {
         <span className="field-value">{actor.height.toFixed(2)}m</span>
       </div>
       <div className="field">
-        <label htmlFor="actor-facing">Facing</label>
+        <label htmlFor="actor-facing">朝向</label>
         <input
           id="actor-facing"
           type="range"
@@ -102,13 +102,13 @@ export function ActorPanel({ id }: { id: string }) {
         <span className="field-value">{deg(actor.rotY)}°</span>
       </div>
       <div className="field">
-        <label htmlFor="actor-look">Looks at</label>
+        <label htmlFor="actor-look">看向</label>
         <select
           id="actor-look"
           value={actor.lookTargetId ?? ''}
           onChange={(e) => updateActor(id, { lookTargetId: e.target.value || undefined })}
         >
-          <option value="">— facing direction —</option>
+          <option value="">— 朝向方向 —</option>
           {actors
             .filter((a) => a.id !== id)
             .map((a) => (
@@ -119,29 +119,29 @@ export function ActorPanel({ id }: { id: string }) {
         </select>
       </div>
       <div className="field">
-        <label htmlFor="actor-color">Color</label>
+        <label htmlFor="actor-color">颜色</label>
         <input id="actor-color" type="color" value={actor.color} onChange={(e) => updateActor(id, { color: e.target.value })} />
       </div>
       <div className="field">
-        <label>Walk path</label>
+        <label>走位路径</label>
         <div className="field-row">
           <button
             className={`chip ${actor.walkA ? 'active' : ''}`}
-            title="Mark walk start at current position"
+            title="在当前位置标记走位起点"
             onClick={() => updateActor(id, { walkA: { x: actor.x, z: actor.z, rotY: actor.rotY } })}
           >
-            ● start
+            ● 起点
           </button>
           <button
             className={`chip ${actor.walkB ? 'active' : ''}`}
-            title="Mark walk end at current position"
+            title="在当前位置标记走位终点"
             onClick={() => updateActor(id, { walkB: { x: actor.x, z: actor.z, rotY: actor.rotY } })}
           >
-            ■ end
+            ■ 终点
           </button>
           {(actor.walkA || actor.walkB) && (
             <button className="chip" onClick={() => updateActor(id, { walkA: undefined, walkB: undefined })}>
-              ✕ clear
+              ✕ 清除
             </button>
           )}
         </div>
@@ -151,16 +151,16 @@ export function ActorPanel({ id }: { id: string }) {
           className={`chip ${axisAId === id ? 'active' : ''}`}
           onClick={() => setAxis(id, axisBId === id ? null : axisBId)}
         >
-          axis A
+          轴线 A
         </button>
         <button
           className={`chip ${axisBId === id ? 'active' : ''}`}
           onClick={() => setAxis(axisAId === id ? null : axisAId, id)}
         >
-          axis B
+          轴线 B
         </button>
         <button className="chip" onClick={() => aimActiveCameraAt(id)}>
-          aim cam here
+          机位对准
         </button>
       </div>
     </>
@@ -191,16 +191,16 @@ export function PropPanel({ id }: { id: string }) {
   return (
     <>
       <div className="field">
-        <label htmlFor="prop-name">Name</label>
+        <label htmlFor="prop-name">名称</label>
         <input id="prop-name" value={prop.name} onChange={(e) => updateProp(id, { name: e.target.value })} />
       </div>
-      {dim('w', prop.kind === 'cylinder' ? 'Diameter' : 'Width')}
-      {prop.kind !== 'cylinder' && dim('d', 'Depth')}
-      {dim('h', 'Height', 4)}
+      {dim('w', prop.kind === 'cylinder' ? '直径' : '宽度')}
+      {prop.kind !== 'cylinder' && dim('d', '深度')}
+      {dim('h', '高度', 4)}
       {prop.kind === 'crowd' &&
         (['rows', 'cols'] as const).map((key) => (
           <div className="field" key={key}>
-            <label htmlFor={`prop-${key}`}>{key === 'rows' ? 'Rows' : 'Columns'}</label>
+            <label htmlFor={`prop-${key}`}>{key === 'rows' ? '行数' : '列数'}</label>
             <input
               id={`prop-${key}`}
               type="range"
@@ -214,7 +214,7 @@ export function PropPanel({ id }: { id: string }) {
           </div>
         ))}
       <div className="field">
-        <label htmlFor="prop-rot">Rotate</label>
+        <label htmlFor="prop-rot">旋转</label>
         <input
           id="prop-rot"
           type="range"
@@ -227,7 +227,7 @@ export function PropPanel({ id }: { id: string }) {
         <span className="field-value">{deg(prop.rotY)}°</span>
       </div>
       <div className="field">
-        <label htmlFor="prop-color">Color</label>
+        <label htmlFor="prop-color">颜色</label>
         <input id="prop-color" type="color" value={prop.color} onChange={(e) => updateProp(id, { color: e.target.value })} />
       </div>
     </>

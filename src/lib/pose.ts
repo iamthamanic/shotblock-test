@@ -31,28 +31,41 @@ export const DEFAULT_RIG: PoseRig = {
 export interface JointDef {
   key: keyof PoseRig;
   label: string;
-  group: 'Body' | 'Head' | 'Left arm' | 'Right arm' | 'Left leg' | 'Right leg';
+  group: '身体' | '头部' | '左臂' | '右臂' | '左腿' | '右腿';
   min: number;
   max: number;
 }
 
 export const JOINT_DEFS: JointDef[] = [
-  { key: 'bodyPitch', label: 'Recline', group: 'Body', min: -90, max: 90 },
-  { key: 'torsoPitch', label: 'Lean', group: 'Body', min: -30, max: 90 },
-  { key: 'torsoYaw', label: 'Twist', group: 'Body', min: -50, max: 50 },
-  { key: 'headPitch', label: 'Nod', group: 'Head', min: -45, max: 45 },
-  { key: 'headYaw', label: 'Turn', group: 'Head', min: -80, max: 80 },
-  { key: 'lShoulderPitch', label: 'Shoulder', group: 'Left arm', min: -60, max: 180 },
-  { key: 'lShoulderSpread', label: 'Spread', group: 'Left arm', min: 0, max: 160 },
-  { key: 'lElbow', label: 'Elbow', group: 'Left arm', min: 0, max: 145 },
-  { key: 'rShoulderPitch', label: 'Shoulder', group: 'Right arm', min: -60, max: 180 },
-  { key: 'rShoulderSpread', label: 'Spread', group: 'Right arm', min: 0, max: 160 },
-  { key: 'rElbow', label: 'Elbow', group: 'Right arm', min: 0, max: 145 },
-  { key: 'lHipPitch', label: 'Hip', group: 'Left leg', min: -40, max: 120 },
-  { key: 'lKnee', label: 'Knee', group: 'Left leg', min: 0, max: 145 },
-  { key: 'rHipPitch', label: 'Hip', group: 'Right leg', min: -40, max: 120 },
-  { key: 'rKnee', label: 'Knee', group: 'Right leg', min: 0, max: 145 },
+  { key: 'bodyPitch', label: '倒伏', group: '身体', min: -90, max: 90 },
+  { key: 'torsoPitch', label: '前倾', group: '身体', min: -30, max: 90 },
+  { key: 'torsoYaw', label: '扭转', group: '身体', min: -50, max: 50 },
+  { key: 'headPitch', label: '俯仰', group: '头部', min: -45, max: 45 },
+  { key: 'headYaw', label: '转向', group: '头部', min: -80, max: 80 },
+  { key: 'lShoulderPitch', label: '肩摆', group: '左臂', min: -60, max: 180 },
+  { key: 'lShoulderSpread', label: '展开', group: '左臂', min: 0, max: 160 },
+  { key: 'lElbow', label: '肘弯', group: '左臂', min: 0, max: 145 },
+  { key: 'rShoulderPitch', label: '肩摆', group: '右臂', min: -60, max: 180 },
+  { key: 'rShoulderSpread', label: '展开', group: '右臂', min: 0, max: 160 },
+  { key: 'rElbow', label: '肘弯', group: '右臂', min: 0, max: 145 },
+  { key: 'lHipPitch', label: '髋摆', group: '左腿', min: -40, max: 120 },
+  { key: 'lKnee', label: '膝弯', group: '左腿', min: 0, max: 145 },
+  { key: 'rHipPitch', label: '髋摆', group: '右腿', min: -40, max: 120 },
+  { key: 'rKnee', label: '膝弯', group: '右腿', min: 0, max: 145 },
 ];
+
+/** Chinese display names for pose presets; stored keys stay English. */
+export const POSE_LABELS: Record<ActorPose, string> = {
+  standing: '站立',
+  sitting: '坐姿',
+  walking: '行走',
+  running: '奔跑',
+  pointing: '指向',
+  fighting: '打斗',
+  crouching: '蹲伏',
+  fallen: '倒地',
+  talking: '对话',
+};
 
 /** One-click pose presets (libtv parity: 站/坐/走/跑/指/打斗/蹲/倒地/对话). */
 export const POSE_PRESETS: Record<ActorPose, Partial<PoseRig>> = {

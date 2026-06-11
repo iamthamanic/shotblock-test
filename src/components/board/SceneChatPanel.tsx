@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SCENE_CHAT_EXAMPLES } from '../../lib/sceneChat';
-import { KEY_LIGHT_PRESETS, LIGHTING_PRESETS, STYLE_PRESETS, TARGET_MODELS, type TargetModel } from '../../lib/prompt';
+import { KEY_LIGHT_PRESETS, LIGHTING_LABELS, LIGHTING_PRESETS, STYLE_LABELS, STYLE_PRESETS, TARGET_MODELS, type TargetModel } from '../../lib/prompt';
 import { useStore } from '../../state/store';
 
 /** Scene meta + deterministic text-to-scene builder (no API, fully local). */
@@ -13,12 +13,12 @@ export function SceneChatPanel() {
   return (
     <div className="chat-panel">
       <div className="chat-col">
-        <h3 className="panel-h">✨ Scene chat — describe it, we stage it</h3>
+        <h3 className="panel-h">✨ 场景生成 — 一句话描述，自动摆台</h3>
         <textarea
           rows={3}
           value={text}
-          placeholder="e.g. Two friends argue in a kitchen at night…"
-          aria-label="Scene description to build"
+          placeholder="例如：深夜厨房里两个朋友在争吵…"
+          aria-label="待生成的场景描述"
           onChange={(e) => setText(e.target.value)}
         />
         <div className="field-row">
@@ -27,7 +27,7 @@ export function SceneChatPanel() {
             disabled={!text.trim()}
             onClick={() => buildFromChat(text)}
           >
-            ⚙ Build scene
+            ⚙ 生成场景
           </button>
         </div>
         <div className="chat-examples">
@@ -38,15 +38,14 @@ export function SceneChatPanel() {
           ))}
         </div>
         <p className="inspector-hint">
-          Builds characters, furniture and lighting from your description — replaces the current
-          stage (cameras are kept).
+          根据描述生成角色、家具和灯光 — 会替换当前舞台（机位保留）。
         </p>
       </div>
 
       <div className="chat-col">
-        <h3 className="panel-h">Scene & prompt settings</h3>
+        <h3 className="panel-h">场景与提示词设置</h3>
         <div className="field">
-          <label htmlFor="meta-project">Project</label>
+          <label htmlFor="meta-project">项目</label>
           <input
             id="meta-project"
             value={scene.projectName}
@@ -54,7 +53,7 @@ export function SceneChatPanel() {
           />
         </div>
         <div className="field">
-          <label htmlFor="meta-scene">Slugline</label>
+          <label htmlFor="meta-scene">场景标头</label>
           <input
             id="meta-scene"
             value={scene.sceneName}
@@ -62,16 +61,16 @@ export function SceneChatPanel() {
           />
         </div>
         <div className="field">
-          <label htmlFor="meta-desc">Setting</label>
+          <label htmlFor="meta-desc">环境设定</label>
           <input
             id="meta-desc"
             value={scene.description}
-            placeholder="environment description — feeds every prompt"
+            placeholder="环境描述（英文）— 会写入每条提示词"
             onChange={(e) => setScene({ description: e.target.value })}
           />
         </div>
         <div className="field">
-          <label htmlFor="meta-light">Lighting</label>
+          <label htmlFor="meta-light">光线氛围</label>
           <select
             id="meta-light"
             value={scene.lightingKey}
@@ -79,16 +78,16 @@ export function SceneChatPanel() {
           >
             {Object.keys(LIGHTING_PRESETS).map((k) => (
               <option key={k} value={k}>
-                {k}
+                {LIGHTING_LABELS[k] ?? k}
               </option>
             ))}
           </select>
         </div>
         <div className="field">
-          <label htmlFor="meta-keylight">Key light</label>
+          <label htmlFor="meta-keylight">主光位</label>
           <select
             id="meta-keylight"
-            title="Classic key-light position — previewed in the viewport, written into every prompt"
+            title="经典主光位 — 视口实时预览，并写入每条提示词"
             value={scene.keyLightKey}
             onChange={(e) => setScene({ keyLightKey: e.target.value })}
           >
@@ -100,7 +99,7 @@ export function SceneChatPanel() {
           </select>
         </div>
         <div className="field">
-          <label htmlFor="meta-style">Style</label>
+          <label htmlFor="meta-style">画面风格</label>
           <select
             id="meta-style"
             value={scene.styleKey}
@@ -108,13 +107,13 @@ export function SceneChatPanel() {
           >
             {Object.keys(STYLE_PRESETS).map((k) => (
               <option key={k} value={k}>
-                {k}
+                {STYLE_LABELS[k] ?? k}
               </option>
             ))}
           </select>
         </div>
         <div className="field">
-          <label htmlFor="meta-target">Target AI</label>
+          <label htmlFor="meta-target">目标 AI 模型</label>
           <select
             id="meta-target"
             value={scene.targetModel}

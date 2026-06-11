@@ -5,10 +5,10 @@ import { StoryboardStrip, useBoardMeta } from './StoryboardStrip';
 import type { BottomTab } from '../../lib/types';
 
 const TABS: Array<{ id: BottomTab; label: (n: number) => string }> = [
-  { id: 'shots', label: (n) => `Shots${n ? ` (${n})` : ''}` },
-  { id: 'board', label: () => 'Board' },
-  { id: 'animatic', label: () => 'Animatic' },
-  { id: 'chat', label: () => '✨ Scene Chat' },
+  { id: 'shots', label: (n) => `镜头${n ? ` (${n})` : ''}` },
+  { id: 'board', label: () => '故事板' },
+  { id: 'animatic', label: () => '动态分镜' },
+  { id: 'chat', label: () => '✨ 场景生成' },
 ];
 
 export function BottomTabs() {
@@ -17,7 +17,7 @@ export function BottomTabs() {
   const meta = useBoardMeta();
 
   return (
-    <section className={`board ${tab === 'board' || tab === 'animatic' ? 'board-tall' : ''}`} aria-label="Storyboard area">
+    <section className={`board ${tab === 'board' || tab === 'animatic' ? 'board-tall' : ''}`} aria-label="故事板区域">
       <div className="board-head">
         <div className="board-tabs" role="tablist">
           {TABS.map((t) => (
@@ -33,8 +33,8 @@ export function BottomTabs() {
           ))}
         </div>
         <span className="board-meta">
-          {meta.count} shots · {meta.timecode} @24fps
-          {meta.flagged > 0 ? ` · ${meta.flagged} continuity warning${meta.flagged > 1 ? 's' : ''}` : ''}
+          {meta.count} 个镜头 · {meta.timecode} @24fps
+          {meta.flagged > 0 ? ` · ${meta.flagged} 个连续性警告` : ''}
         </span>
       </div>
 
@@ -45,7 +45,7 @@ export function BottomTabs() {
           (meta.count > 0 ? (
             <AnimaticPlayer embedded />
           ) : (
-            <p className="board-empty">Capture shots first — the animatic plays them in order.</p>
+            <p className="board-empty">请先捕捉镜头 — 动态分镜会按顺序播放它们。</p>
           ))}
         {tab === 'chat' && <SceneChatPanel />}
       </div>

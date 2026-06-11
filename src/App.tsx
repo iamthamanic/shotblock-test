@@ -32,9 +32,9 @@ export default function App() {
       {exportOpen && <ExportDialog />}
       {!noteDismissed && (
         <div className="mobile-note">
-          Shotblock is built for desktop screens — panels are hidden at this width.{' '}
+          Shotblock 为桌面屏幕设计 — 当前宽度下面板已隐藏。{' '}
           <button className="btn" onClick={() => setNoteDismissed(true)}>
-            Got it
+            知道了
           </button>
         </div>
       )}

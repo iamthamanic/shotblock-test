@@ -13,7 +13,7 @@ export function ShotPanel() {
   const cameras = useStore((s) => s.cameras);
 
   if (!shot) {
-    return <p className="inspector-empty">Select a shot in the storyboard to edit it.</p>;
+    return <p className="inspector-empty">在故事板中选择一个镜头进行编辑。</p>;
   }
 
   /** Restore the shot's camera pose, wait a frame, re-grab the preview. */
@@ -32,7 +32,7 @@ export function ShotPanel() {
   return (
     <>
       <div className="shot-panel-thumb">
-        {shot.thumbnail ? <img src={shot.thumbnail} alt={`Shot ${shot.code}`} /> : <div className="empty-thumb">no frame</div>}
+        {shot.thumbnail ? <img src={shot.thumbnail} alt={`镜头 ${shot.code}`} /> : <div className="empty-thumb">无画面</div>}
         <span className="shot-code">{shot.code}</span>
         <span className="shot-size-badge">{shot.shotSize}</span>
       </div>
@@ -41,11 +41,11 @@ export function ShotPanel() {
       </p>
 
       <div className="field">
-        <label htmlFor="shot-title">Title</label>
+        <label htmlFor="shot-title">标题</label>
         <input id="shot-title" value={shot.title} onChange={(e) => updateShot(shot.id, { title: e.target.value })} />
       </div>
       <div className="field">
-        <label htmlFor="shot-dur">Duration</label>
+        <label htmlFor="shot-dur">时长</label>
         <input
           id="shot-dur"
           type="range"
@@ -58,16 +58,16 @@ export function ShotPanel() {
         <span className="field-value">{shot.durationSec}s</span>
       </div>
       <div className="field">
-        <label htmlFor="shot-action">Action</label>
+        <label htmlFor="shot-action">动作</label>
         <input
           id="shot-action"
           value={shot.action}
-          placeholder="what happens in the shot…"
+          placeholder="镜头中发生了什么…（英文进提示词）"
           onChange={(e) => updateShot(shot.id, { action: e.target.value })}
         />
       </div>
       <div className="field">
-        <label htmlFor="shot-dialogue">Dialogue</label>
+        <label htmlFor="shot-dialogue">台词</label>
         <input
           id="shot-dialogue"
           value={shot.dialogue}
@@ -76,19 +76,19 @@ export function ShotPanel() {
         />
       </div>
       <div className="field">
-        <label htmlFor="shot-notes">Notes</label>
+        <label htmlFor="shot-notes">备注</label>
         <textarea
           id="shot-notes"
           rows={2}
           value={shot.notes}
-          placeholder="production notes…"
+          placeholder="制片备注…"
           onChange={(e) => updateShot(shot.id, { notes: e.target.value })}
         />
       </div>
 
       <div className="field-row" style={{ marginTop: 10 }}>
-        <button className="btn" title="Restore this shot's camera and re-grab the frame from the current scene" onClick={recapture}>
-          ◉ Recapture
+        <button className="btn" title="恢复该镜头的机位并从当前场景重新截取画面" onClick={recapture}>
+          ◉ 重新截取
         </button>
         <button
           className="btn"
@@ -98,7 +98,7 @@ export function ShotPanel() {
           ⤓ PNG
         </button>
         <button className="btn btn-danger" onClick={() => removeShot(shot.id)}>
-          ✕ Delete
+          ✕ 删除
         </button>
       </div>
     </>

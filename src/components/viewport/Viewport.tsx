@@ -19,7 +19,7 @@ export function Viewport() {
   const top = viewMode === 'top';
 
   return (
-    <section className="viewport" aria-label="3D staging workspace">
+    <section className="viewport" aria-label="3D 摆台工作区">
       <Canvas shadows onPointerMissed={() => select(null)} dpr={[1, 2]}>
         <color attach="background" args={['#15161c']} />
         {!top && <fog attach="fog" args={['#15161c', 24, 60]} />}
@@ -66,8 +66,8 @@ export function Viewport() {
         </div>
       )}
       <div className="viewport-hint">
-        {gizmoMode === 'rotate' ? 'drag entity to rotate it' : 'drag to move'} ·{' '}
-        {top ? 'pan: LMB · zoom: wheel' : 'orbit: LMB · pan: RMB · zoom: wheel'}
+        {gizmoMode === 'rotate' ? '拖拽实体旋转' : '拖拽移动'} ·{' '}
+        {top ? '平移: 左键 · 缩放: 滚轮' : '环绕: 左键 · 平移: 右键 · 缩放: 滚轮'}
       </div>
     </section>
   );

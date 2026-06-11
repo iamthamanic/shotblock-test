@@ -58,12 +58,12 @@ export function CameraPanel({ id }: { id: string }) {
   return (
     <>
       <div className="field">
-        <label htmlFor="cam-name">Name</label>
+        <label htmlFor="cam-name">名称</label>
         <input id="cam-name" value={cam.name} onChange={(e) => updateCamera(id, { name: e.target.value })} />
       </div>
 
       <div className="field">
-        <label>Lens</label>
+        <label>镜头焦距</label>
         <div className="field-row">
           {CINEMA_PRIMES.map((f) => (
             <button key={f} className={`chip ${cam.focal === f ? 'active' : ''}`} onClick={() => updateCamera(id, { focal: f })}>
@@ -76,7 +76,7 @@ export function CameraPanel({ id }: { id: string }) {
         {cam.focal}mm · {hfov.toFixed(0)}° h-fov @ {aspectId}
       </p>
       <div className="field">
-        <label htmlFor="cam-sensor">Sensor</label>
+        <label htmlFor="cam-sensor">传感器</label>
         <select id="cam-sensor" value={cam.sensorId} onChange={(e) => updateCamera(id, { sensorId: e.target.value })}>
           {SENSORS.map((s) => (
             <option key={s.id} value={s.id}>
@@ -86,7 +86,7 @@ export function CameraPanel({ id }: { id: string }) {
         </select>
       </div>
       <div className="field">
-        <label>Aperture</label>
+        <label>光圈</label>
         <div className="field-row">
           {APERTURES.map((a) => (
             <button key={a} className={`chip ${cam.aperture === a ? 'active' : ''}`} onClick={() => updateCamera(id, { aperture: a })}>
@@ -97,7 +97,7 @@ export function CameraPanel({ id }: { id: string }) {
       </div>
 
       <div className="field">
-        <label>Position</label>
+        <label>位置</label>
         <div className="field-row">
           {num('X', cam.x, (v) => updateCamera(id, { x: v }))}
           {num('Y', cam.y, (v) => updateCamera(id, { y: v }))}
@@ -105,7 +105,7 @@ export function CameraPanel({ id }: { id: string }) {
         </div>
       </div>
       <div className="field">
-        <label>Look at</label>
+        <label>朝向点</label>
         <div className="field-row">
           {num('X', cam.tx, (v) => updateCamera(id, { tx: v }))}
           {num('Y', cam.ty, (v) => updateCamera(id, { ty: v }))}
@@ -113,7 +113,7 @@ export function CameraPanel({ id }: { id: string }) {
         </div>
       </div>
       <div className="field">
-        <label htmlFor="cam-roll">Dutch roll</label>
+        <label htmlFor="cam-roll">倾斜（荷兰角）</label>
         <input
           id="cam-roll"
           type="range"
@@ -126,7 +126,7 @@ export function CameraPanel({ id }: { id: string }) {
         <span className="field-value">{cam.roll}°</span>
       </div>
 
-      <h3>Frame {subjectName ?? 'subject'} as…</h3>
+      <h3>将 {subjectName ?? '主体'} 取景为…</h3>
       <div className="field-row" style={{ marginBottom: 10 }}>
         {FRAME_PRESETS.map((p) => (
           <button key={p.id} className="chip" onClick={() => frameActiveCameraAs(p.id)}>
@@ -135,38 +135,38 @@ export function CameraPanel({ id }: { id: string }) {
         ))}
       </div>
 
-      <h3>Camera move (A → B)</h3>
+      <h3>运镜（A → B）</h3>
       <p className="inspector-hint">
-        Pose the start framing and Set A, pose the end framing and Set B.
+        摆好起始构图后设 A，摆好结束构图后设 B。
         {moveCls && (
           <>
             {' '}
-            Auto-classified: <b>{moveCls.note}</b>
+            自动识别：<b>{moveCls.note}</b>
           </>
         )}
       </p>
       <div className="field-row">
         <button className={`chip ${cam.markA ? 'active' : ''}`} onClick={() => setMark('A')}>
-          ● Set A
+          ● 设 A
         </button>
         <button className={`chip ${cam.markB ? 'active' : ''}`} onClick={() => setMark('B')}>
-          ■ Set B
+          ■ 设 B
         </button>
         {(cam.markA || cam.markB) && (
           <button className="chip" onClick={clearMarks}>
-            ✕ clear
+            ✕ 清除
           </button>
         )}
       </div>
 
       <div className="field" style={{ marginTop: 10 }}>
-        <label htmlFor="cam-move">Move label</label>
+        <label htmlFor="cam-move">运镜标注</label>
         <select
           id="cam-move"
           value={cam.movement}
           onChange={(e) => updateCamera(id, { movement: e.target.value as Movement })}
           disabled={Boolean(moveCls)}
-          title={moveCls ? 'Auto-classified from the A→B marks' : 'Manual movement label for prompts'}
+          title={moveCls ? '已由 A→B 标记自动识别' : '手动指定提示词中的运镜'}
         >
           {(Object.keys(MOVEMENT_WORDS) as Movement[]).map((m) => (
             <option key={m} value={m}>
@@ -177,7 +177,7 @@ export function CameraPanel({ id }: { id: string }) {
       </div>
 
       <div className="field">
-        <label>Aim at</label>
+        <label>对准</label>
         <div className="field-row">
           {actors.map((a) => (
             <button key={a.id} className="chip" onClick={() => updateCamera(id, { tx: a.x, ty: a.height * 0.85, tz: a.z })}>

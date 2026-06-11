@@ -137,7 +137,7 @@ interface PersistedProject {
 
 function defaultScene(): SceneMeta {
   return {
-    projectName: 'Untitled Project',
+    projectName: '未命名项目',
     sceneName: 'INT. DINER — NIGHT',
     description: 'in a dim diner at night, rain streaking the window behind them',
     lightingKey: 'windowSoft',
@@ -292,7 +292,7 @@ export const useStore = create<ShotblockState>((set, get) => ({
       const n = s.actors.length;
       const a: Actor = {
         id: makeId('actor'),
-        name: `Actor ${n + 1}`,
+        name: `角色 ${n + 1}`,
         color: ACTOR_COLORS[n % ACTOR_COLORS.length],
         x: ((n % 5) - 2) * 1.2,
         z: -1.5 - Math.floor(n / 5),
@@ -392,13 +392,13 @@ export const useStore = create<ShotblockState>((set, get) => ({
       if (sel.type === 'actor') {
         const src = s.actors.find((a) => a.id === sel.id);
         if (!src) return s;
-        const copy: Actor = { ...src, id: makeId('actor'), name: `${src.name} copy`, x: src.x + 0.6, walkA: undefined, walkB: undefined };
+        const copy: Actor = { ...src, id: makeId('actor'), name: `${src.name} 副本`, x: src.x + 0.6, walkA: undefined, walkB: undefined };
         return { actors: [...s.actors, copy], selection: { type: 'actor', id: copy.id } };
       }
       if (sel.type === 'prop') {
         const src = s.props.find((p) => p.id === sel.id);
         if (!src) return s;
-        const copy: PropItem = { ...src, id: makeId('prop'), name: `${src.name} copy`, x: src.x + 0.6 };
+        const copy: PropItem = { ...src, id: makeId('prop'), name: `${src.name} 副本`, x: src.x + 0.6 };
         return { props: [...s.props, copy], selection: { type: 'prop', id: copy.id } };
       }
       const src = s.cameras.find((c) => c.id === sel.id);
