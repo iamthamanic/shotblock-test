@@ -145,7 +145,7 @@ export function shotListJSON(
         aperture: shot.camera.aperture,
         movement: shot.camera.movement,
         moveNote: shot.moveNote,
-        marks: shot.camera.markA && shot.camera.markB ? { a: shot.camera.markA, b: shot.camera.markB } : undefined,
+        marks: shot.camera.marks?.length ? shot.camera.marks : undefined,
       },
       blocking: shot.actors.map((a) => ({
         name: a.name,

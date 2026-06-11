@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { analyzeShot, effectivePose, snapCamera } from '../lib/camera';
+import { analyzeShot, effectivePose, snapCamera, toMark } from '../lib/camera';
 import { sideOfAxis, type AxisSide } from '../lib/continuity';
 import { generateCoverage } from '../lib/coverage';
 import {
@@ -12,7 +12,7 @@ import {
 } from '../lib/framing';
 import { makeId, shotCode } from '../lib/ids';
 import { aspectRatioOf, getSensor, hFovForAspect, vFovForAspect } from '../lib/lens';
-import { classifyMove } from '../lib/movement';
+import { classifyPath } from '../lib/movement';
 import { clampRig, isPoseKey } from '../lib/pose';
 import { KEY_LIGHT_PRESETS, type Movement, type TargetModel } from '../lib/prompt';
 import { buildScene } from '../lib/sceneChat';
@@ -20,6 +20,7 @@ import type {
   Actor,
   BottomTab,
   CameraItem,
+  CameraMarkSnap,
   GizmoMode,
   OverlayFlags,
   PropItem,
@@ -93,7 +94,8 @@ export interface ShotblockState {
   aimActiveCameraAt: (actorId: string) => void;
   frameActiveCameraAs: (preset: FramingPreset) => void;
   generateCoverageCams: () => void;
-  setMark: (which: 'A' | 'B') => void;
+  addMark: () => void;
+  removeMark: (index: number) => void;
   clearMarks: () => void;
   setMotionScrub: (t: number) => void;
   captureShot: (thumbnail: string) => void;
@@ -163,6 +165,35 @@ const DEFAULT_OVERLAYS: OverlayFlags = {
 const finite = (v: unknown, fallback: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 
+const MAX_MARKS = 8;
+
+/** Sanitize keyframes; migrates legacy {markA, markB} pairs to marks[]. */
+function migrateMarks(snap: {
+  marks?: CameraMarkSnap[];
+  markA?: CameraMarkSnap;
+  markB?: CameraMarkSnap;
+}): CameraMarkSnap[] | undefined {
+  const raw = Array.isArray(snap.marks)
+    ? snap.marks
+    : snap.markA && snap.markB
+      ? [snap.markA, snap.markB]
+      : undefined;
+  if (!raw) return undefined;
+  const clean = raw
+    .filter((m): m is CameraMarkSnap => Boolean(m) && typeof m === 'object')
+    .slice(0, MAX_MARKS)
+    .map((m) => ({
+      x: finite(m.x, 0),
+      y: finite(m.y, 1.5),
+      z: finite(m.z, 3),
+      tx: finite(m.tx, 0),
+      ty: finite(m.ty, 1.4),
+      tz: finite(m.tz, 0),
+      focal: Math.min(Math.max(finite(m.focal, 35), 4), 1200),
+    }));
+  return clean.length >= 2 ? clean : undefined;
+}
+
 /** Minimal runtime guards over untrusted project JSON. */
 function sanitizeProject(p: PersistedProject): PersistedProject | null {
   if (!Array.isArray(p.actors) || !Array.isArray(p.cameras)) return null;
@@ -199,6 +230,7 @@ function sanitizeProject(p: PersistedProject): PersistedProject | null {
       roll: Math.min(Math.max(finite(c.roll, 0), -90), 90),
       focal: Math.min(Math.max(finite(c.focal, 35), 4), 1200),
       aperture: Math.min(Math.max(finite(c.aperture, 2.8), 0.7), 32),
+      marks: migrateMarks(c),
     })),
     shots: (Array.isArray(p.shots) ? p.shots : []).map((sh, i) => ({
       ...sh,
@@ -210,6 +242,7 @@ function sanitizeProject(p: PersistedProject): PersistedProject | null {
       moveNote: sh.moveNote ?? '',
       aspectId: sh.aspectId ?? '16:9',
       durationSec: Math.min(Math.max(finite(sh.durationSec, 2), 0.25), 600),
+      ...(sh.camera ? { camera: { ...sh.camera, marks: migrateMarks(sh.camera) } } : {}),
       thumbnail:
         typeof sh.thumbnail === 'string' && sh.thumbnail.startsWith('data:image/')
           ? sh.thumbnail
@@ -536,20 +569,32 @@ export const useStore = create<ShotblockState>((set, get) => ({
       };
     }),
 
-  setMark: (which) =>
+  addMark: () =>
     set((s) => {
       const cam = s.cameras.find((c) => c.id === s.activeCameraId);
-      if (!cam) return s;
+      if (!cam || (cam.marks?.length ?? 0) >= MAX_MARKS) return s;
       const mark = { x: cam.x, y: cam.y, z: cam.z, tx: cam.tx, ty: cam.ty, tz: cam.tz, focal: cam.focal };
-      const patch = which === 'A' ? { markA: mark } : { markB: mark };
-      return { cameras: s.cameras.map((c) => (c.id === cam.id ? { ...c, ...patch } : c)) };
+      return {
+        cameras: s.cameras.map((c) =>
+          c.id === cam.id ? { ...c, marks: [...(c.marks ?? []), mark] } : c,
+        ),
+      };
     }),
+
+  removeMark: (index) =>
+    set((s) => ({
+      cameras: s.cameras.map((c) =>
+        c.id === s.activeCameraId && c.marks
+          ? { ...c, marks: c.marks.filter((_, i) => i !== index) }
+          : c,
+      ),
+    })),
 
   clearMarks: () =>
     set((s) => ({
       motionScrub: 0,
       cameras: s.cameras.map((c) =>
-        c.id === s.activeCameraId ? { ...c, markA: undefined, markB: undefined } : c,
+        c.id === s.activeCameraId ? { ...c, marks: undefined } : c,
       ),
     })),
 
@@ -567,11 +612,8 @@ export const useStore = create<ShotblockState>((set, get) => ({
       const analysis = analyzeShot(cam, visibleActors, aspect);
       let movement: Movement = cam.movement;
       let moveNote = '';
-      if (live.markA && live.markB) {
-        const cls = classifyMove(
-          { position: { x: live.markA.x, y: live.markA.y, z: live.markA.z }, target: { x: live.markA.tx, y: live.markA.ty, z: live.markA.tz }, focal: live.markA.focal },
-          { position: { x: live.markB.x, y: live.markB.y, z: live.markB.z }, target: { x: live.markB.tx, y: live.markB.ty, z: live.markB.tz }, focal: live.markB.focal },
-        );
+      if (live.marks && live.marks.length >= 2) {
+        const cls = classifyPath(live.marks.map(toMark));
         movement = cls.movement;
         moveNote = cls.note;
       }

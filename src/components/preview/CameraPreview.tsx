@@ -126,7 +126,7 @@ export function CameraPreview() {
     );
   }
 
-  const hasMarks = Boolean(live.markA && live.markB);
+  const hasMarks = (live.marks?.length ?? 0) >= 2;
 
   const handleCapture = () => {
     const dataUrl = capturePreviewJpeg(0.85);
@@ -206,8 +206,8 @@ export function CameraPreview() {
       </div>
 
       {hasMarks && (
-        <div className="motion-scrub" title="预览 A→B 两点之间的运镜">
-          <span className="mark-badge">A</span>
+        <div className="motion-scrub" title="沿关键帧路径预览运镜">
+          <span className="mark-badge">K1</span>
           <input
             type="range"
             min={0}
@@ -215,9 +215,9 @@ export function CameraPreview() {
             step={0.005}
             value={motionScrub}
             onChange={(e) => setMotionScrub(Number(e.target.value))}
-            aria-label="A→B 运镜推杆"
+            aria-label="运镜路径推杆"
           />
-          <span className="mark-badge">B</span>
+          <span className="mark-badge">{`K${live.marks?.length ?? 2}`}</span>
           <span className="scrub-pct">{Math.round(motionScrub * 100)}%</span>
         </div>
       )}

@@ -644,3 +644,22 @@
   letter-spacing: 0.05em;
   cursor: progress;
 }
+
+.builtin-lib {
+  border: 1px solid var(--line, #262b36);
+  border-radius: 6px;
+  padding: 2px 8px 6px;
+  margin-bottom: 4px;
+}
+
+.builtin-lib > summary {
+  cursor: pointer;
+  font: 500 11px 'IBM Plex Mono', monospace;
+  color: var(--ink-dim, #8b93a3);
+  letter-spacing: 0.05em;
+  padding: 4px 0;
+}
+
+.builtin-lib > summary:hover {
+  color: var(--accent, #e8b04b);
+}

@@ -120,3 +120,19 @@ export function lerpMark(a: CameraMark, b: CameraMark, t: number): CameraMark {
     focal: lerp(a.focal, b.focal),
   };
 }
+
+/**
+ * Classify a multi-keyframe path (libtv parity: 运镜轨迹) as per-segment
+ * moves joined in order, e.g. "Push in 1.5m → Pan left 24°". The headline
+ * movement is the first non-static segment.
+ */
+export function classifyPath(marks: CameraMark[]): { movement: Movement; note: string } {
+  if (marks.length < 2) return { movement: 'static', note: '' };
+  const segments = marks.slice(1).map((m, i) => classifyMove(marks[i], m));
+  const notes: string[] = [];
+  for (const seg of segments) {
+    if (seg.note !== 'Static' && notes[notes.length - 1] !== seg.note) notes.push(seg.note);
+  }
+  const headline = segments.find((seg) => seg.movement !== 'static') ?? segments[0];
+  return { movement: headline.movement, note: notes.join(' → ') || 'Static' };
+}

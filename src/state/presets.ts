@@ -158,8 +158,10 @@ export function sampleProject() {
     ty: 1.1,
     tz: -0.3,
     focal: 24,
-    markA: { x: 0.4, y: 1.55, z: 4.6, tx: 0.1, ty: 1.1, tz: -0.3, focal: 24 },
-    markB: { x: 0.35, y: 1.5, z: 3.1, tx: 0.1, ty: 1.15, tz: -0.2, focal: 24 },
+    marks: [
+      { x: 0.4, y: 1.55, z: 4.6, tx: 0.1, ty: 1.1, tz: -0.3, focal: 24 },
+      { x: 0.35, y: 1.5, z: 3.1, tx: 0.1, ty: 1.15, tz: -0.2, focal: 24 },
+    ],
     movement: 'dollyIn',
   });
   const camB = camera('CAM B', { x: 2.6, y: 1.5, z: 2.4, tx: -1.1, ty: 1.45, tz: 0.2, focal: 50 });

@@ -14,10 +14,11 @@ import {
   vFovForAspect,
   type DofResult,
 } from './lens';
+import { CatmullRomCurve3, Vector3 } from 'three';
 import { lerpMark, type CameraMark } from './movement';
 import type { CameraAngle } from './prompt';
 import { classifyShotSize, type ShotSizeBand } from './shotSize';
-import type { Actor, CameraItem, ShotCameraSnap } from './types';
+import type { Actor, CameraItem, CameraMarkSnap, ShotCameraSnap } from './types';
 
 export interface Vec3 {
   x: number;
@@ -156,12 +157,11 @@ export function snapCamera(cam: CameraItem): ShotCameraSnap {
     sensorId: cam.sensorId,
     aperture: cam.aperture,
     movement: cam.movement,
-    markA: cam.markA,
-    markB: cam.markB,
+    marks: cam.marks,
   };
 }
 
-function toMark(m: { x: number; y: number; z: number; tx: number; ty: number; tz: number; focal: number }): CameraMark {
+export function toMark(m: CameraMarkSnap): CameraMark {
   return {
     position: { x: m.x, y: m.y, z: m.z },
     target: { x: m.tx, y: m.ty, z: m.tz },
@@ -169,14 +169,55 @@ function toMark(m: { x: number; y: number; z: number; tx: number; ty: number; tz
   };
 }
 
+const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
+
 /**
- * Effective camera pose for rendering: when both A/B move marks exist AND
- * the scrub is engaged (>0), interpolate between the marks; at scrub 0 the
- * live camera fields apply so direct manipulation stays visible.
+ * Pose along a multi-keyframe path (libtv parity: 运镜轨迹): Catmull-Rom
+ * through positions and targets, piecewise-linear focal. Two keyframes
+ * degrade to the classic A→B lerp.
+ */
+export function samplePath(marks: CameraMark[], t: number): CameraMark {
+  const k = clamp01(t);
+  if (marks.length === 2) return lerpMark(marks[0], marks[1], k);
+  const pos = new CatmullRomCurve3(
+    marks.map((m) => new Vector3(m.position.x, m.position.y, m.position.z)),
+    false,
+    'centripetal',
+  ).getPoint(k);
+  const tgt = new CatmullRomCurve3(
+    marks.map((m) => new Vector3(m.target.x, m.target.y, m.target.z)),
+    false,
+    'centripetal',
+  ).getPoint(k);
+  const segCount = marks.length - 1;
+  const seg = Math.min(Math.floor(k * segCount), segCount - 1);
+  const local = k * segCount - seg;
+  const focal = marks[seg].focal + (marks[seg + 1].focal - marks[seg].focal) * local;
+  return {
+    position: { x: pos.x, y: pos.y, z: pos.z },
+    target: { x: tgt.x, y: tgt.y, z: tgt.z },
+    focal,
+  };
+}
+
+/** Smoothed polyline of the path's camera positions, for the viewport overlay. */
+export function pathPoints(marks: CameraMarkSnap[], samples = 24): Array<[number, number, number]> {
+  if (marks.length < 2) return [];
+  const path = marks.map(toMark);
+  return Array.from({ length: samples + 1 }, (_, i) => {
+    const p = samplePath(path, i / samples).position;
+    return [p.x, p.y, p.z] as [number, number, number];
+  });
+}
+
+/**
+ * Effective camera pose for rendering: when a keyframe path exists AND the
+ * scrub is engaged (>0), sample the path; at scrub 0 the live camera fields
+ * apply so direct manipulation stays visible.
  */
 export function effectivePose(cam: CameraItem, scrub: number): CameraItem {
-  if (!cam.markA || !cam.markB || scrub <= 0) return cam;
-  const m = lerpMark(toMark(cam.markA), toMark(cam.markB), scrub);
+  if (!cam.marks || cam.marks.length < 2 || scrub <= 0) return cam;
+  const m = samplePath(cam.marks.map(toMark), scrub);
   return {
     ...cam,
     x: m.position.x,

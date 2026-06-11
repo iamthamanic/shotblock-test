@@ -1,5 +1,6 @@
 import { APERTURES, CINEMA_PRIMES, SENSORS, aspectRatioOf, getSensor, hFovForAspect } from '../../lib/lens';
-import { classifyMove } from '../../lib/movement';
+import { toMark } from '../../lib/camera';
+import { classifyPath } from '../../lib/movement';
 import { MOVEMENT_WORDS, type Movement } from '../../lib/prompt';
 import type { FramingPreset } from '../../lib/framing';
 import { useStore } from '../../state/store';
@@ -25,7 +26,8 @@ export function CameraPanel({ id }: { id: string }) {
   const selection = useStore((s) => s.selection);
   const updateCamera = useStore((s) => s.updateCamera);
   const frameActiveCameraAs = useStore((s) => s.frameActiveCameraAs);
-  const setMark = useStore((s) => s.setMark);
+  const addMark = useStore((s) => s.addMark);
+  const removeMark = useStore((s) => s.removeMark);
   const clearMarks = useStore((s) => s.clearMarks);
   if (!cam) return null;
 
@@ -35,13 +37,8 @@ export function CameraPanel({ id }: { id: string }) {
     actors.find((a) => a.id === useStore.getState().axisAId)?.name ||
     actors[0]?.name;
 
-  const moveCls =
-    cam.markA && cam.markB
-      ? classifyMove(
-          { position: { x: cam.markA.x, y: cam.markA.y, z: cam.markA.z }, target: { x: cam.markA.tx, y: cam.markA.ty, z: cam.markA.tz }, focal: cam.markA.focal },
-          { position: { x: cam.markB.x, y: cam.markB.y, z: cam.markB.z }, target: { x: cam.markB.tx, y: cam.markB.ty, z: cam.markB.tz }, focal: cam.markB.focal },
-        )
-      : null;
+  const marks = cam.marks ?? [];
+  const moveCls = marks.length >= 2 ? classifyPath(marks.map(toMark)) : null;
 
   const num = (label: string, value: number, onChange: (v: number) => void) => (
     <label className="num-field" key={label}>
@@ -135,9 +132,9 @@ export function CameraPanel({ id }: { id: string }) {
         ))}
       </div>
 
-      <h3>运镜（A → B）</h3>
+      <h3>运镜轨迹（关键帧）</h3>
       <p className="inspector-hint">
-        摆好起始构图后设 A，摆好结束构图后设 B。
+        每摆好一个构图就添加一个关键帧；≥2 帧构成运镜路径（曲线插值）。
         {moveCls && (
           <>
             {' '}
@@ -146,18 +143,29 @@ export function CameraPanel({ id }: { id: string }) {
         )}
       </p>
       <div className="field-row">
-        <button className={`chip ${cam.markA ? 'active' : ''}`} onClick={() => setMark('A')}>
-          ● 设 A
+        <button className="chip chip-accent" onClick={addMark} disabled={marks.length >= 8}>
+          ＋ 添加关键帧
         </button>
-        <button className={`chip ${cam.markB ? 'active' : ''}`} onClick={() => setMark('B')}>
-          ■ 设 B
-        </button>
-        {(cam.markA || cam.markB) && (
+        {marks.length > 0 && (
           <button className="chip" onClick={clearMarks}>
             ✕ 清除
           </button>
         )}
       </div>
+      {marks.length > 0 && (
+        <div className="field-row mark-list">
+          {marks.map((m, i) => (
+            <button
+              key={`${i}-${m.x.toFixed(2)}-${m.z.toFixed(2)}`}
+              className="chip"
+              title={`K${i + 1} · ${m.focal}mm — 点击删除`}
+              onClick={() => removeMark(i)}
+            >
+              K{i + 1} ✕
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="field" style={{ marginTop: 10 }}>
         <label htmlFor="cam-move">运镜标注</label>

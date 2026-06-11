@@ -137,9 +137,9 @@ describe('shot list JSON (agent export)', () => {
     const markA = { x: 0, y: 1.5, z: 4, tx: 0, ty: 1.4, tz: 0, focal: 24 };
     const markB = { ...markA, z: 2 };
     const s = shot();
-    const withMarks = { ...s, camera: { ...s.camera, markA, markB } };
+    const withMarks = { ...s, camera: { ...s.camera, marks: [markA, markB] } };
     const parsed = JSON.parse(shotListJSON([withMarks], scene, 'generic'));
-    expect(parsed.shots[0].camera.marks.b.z).toBe(2);
+    expect(parsed.shots[0].camera.marks[1].z).toBe(2);
   });
 });
 

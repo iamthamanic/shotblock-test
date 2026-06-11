@@ -1,4 +1,5 @@
 import { Line } from '@react-three/drei';
+import { pathPoints } from '../../lib/camera';
 import { headHeightY } from '../../lib/pose';
 import { useStore } from '../../state/store';
 
@@ -44,13 +45,10 @@ export function MotionPaths() {
   return (
     <group>
       {cameras.map((c) =>
-        c.markA && c.markB ? (
+        c.marks && c.marks.length >= 2 ? (
           <group key={c.id}>
             <Line
-              points={[
-                [c.markA.x, c.markA.y, c.markA.z],
-                [c.markB.x, c.markB.y, c.markB.z],
-              ]}
+              points={pathPoints(c.marks)}
               color="#5aa7d9"
               lineWidth={1.5}
               dashed
@@ -59,14 +57,16 @@ export function MotionPaths() {
               transparent
               opacity={0.8}
             />
-            <mesh position={[c.markA.x, c.markA.y, c.markA.z]}>
-              <sphereGeometry args={[0.05, 10, 8]} />
-              <meshBasicMaterial color="#5aa7d9" />
-            </mesh>
-            <mesh position={[c.markB.x, c.markB.y, c.markB.z]}>
-              <boxGeometry args={[0.09, 0.09, 0.09]} />
-              <meshBasicMaterial color="#5aa7d9" />
-            </mesh>
+            {c.marks.map((m, i) => (
+              <mesh key={i} position={[m.x, m.y, m.z]}>
+                {i === c.marks!.length - 1 ? (
+                  <boxGeometry args={[0.09, 0.09, 0.09]} />
+                ) : (
+                  <sphereGeometry args={[0.05, 10, 8]} />
+                )}
+                <meshBasicMaterial color="#5aa7d9" />
+              </mesh>
+            ))}
           </group>
         ) : null,
       )}

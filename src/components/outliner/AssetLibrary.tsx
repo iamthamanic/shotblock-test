@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BUILTIN_CATEGORIES,
+  BUILTIN_MODELS,
+  BUILTIN_PREFIX,
+  type BuiltinModel,
+} from '../../lib/builtinLibrary';
+import {
   deleteAsset,
   importGlbFile,
   listAssets,
@@ -47,17 +53,42 @@ export function AssetLibrary() {
     }
   };
 
-  const place = async (asset: AssetMeta) => {
-    const model = await loadModel(asset.id);
+  const place = async (assetId: string, name: string) => {
+    const model = await loadModel(assetId);
     addModelProp(
-      asset.id,
-      asset.name,
+      assetId,
+      name,
       model ? { w: model.size.x, d: model.size.z, h: model.size.y } : { w: 1, d: 1, h: 1 },
     );
   };
 
+  const builtinRow = (m: BuiltinModel) => (
+    <div className="outliner-row" key={m.id}>
+      <span className="outliner-name asset-name" title={`${m.sizeKB} KB · CC0 (Kenney)`}>
+        {m.label}
+        <span className="outliner-meta">{m.sizeKB}KB</span>
+      </span>
+      <button
+        className="icon-btn"
+        title="放入场景"
+        onClick={() => void place(`${BUILTIN_PREFIX}${m.id}`, m.label)}
+      >
+        ＋
+      </button>
+    </div>
+  );
+
   return (
     <div className="asset-lib">
+      <details className="builtin-lib">
+        <summary>内置模型库（CC0）</summary>
+        {BUILTIN_CATEGORIES.map((cat) => (
+          <div key={cat}>
+            <p className="outliner-group">{cat}</p>
+            {BUILTIN_MODELS.filter((m) => m.category === cat).map(builtinRow)}
+          </div>
+        ))}
+      </details>
       <input
         ref={fileRef}
         type="file"
@@ -83,7 +114,7 @@ export function AssetLibrary() {
             {a.name}
             <span className="outliner-meta">{a.sizeKB > 1024 ? `${(a.sizeKB / 1024).toFixed(1)}MB` : `${a.sizeKB}KB`}</span>
           </span>
-          <button className="icon-btn" title="放入场景" onClick={() => void place(a)}>
+          <button className="icon-btn" title="放入场景" onClick={() => void place(a.id, a.name)}>
             ＋
           </button>
           <button

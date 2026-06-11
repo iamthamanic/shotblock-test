@@ -136,9 +136,8 @@ export interface CameraItem {
   /** f-number */
   aperture: number;
   movement: Movement;
-  /** A→B move marks (start / end pose of a camera move) */
-  markA?: CameraMarkSnap;
-  markB?: CameraMarkSnap;
+  /** camera-move keyframes in order; ≥2 defines a path (libtv 运镜轨迹) */
+  marks?: CameraMarkSnap[];
 }
 
 export interface ShotCameraSnap {
@@ -153,8 +152,7 @@ export interface ShotCameraSnap {
   sensorId: string;
   aperture: number;
   movement: Movement;
-  markA?: CameraMarkSnap;
-  markB?: CameraMarkSnap;
+  marks?: CameraMarkSnap[];
 }
 
 export interface ShotActorSnap {

@@ -7,6 +7,7 @@
 
 import { Box3, Group, LoadingManager, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { builtinModelFor, builtinModelUrl } from './builtinLibrary';
 import { makeId } from './ids';
 
 /** 1×1 transparent png — stand-in for any non-embedded GLB resource. */
@@ -112,14 +113,28 @@ function parseGlb(bytes: ArrayBuffer): Promise<LoadedModel> {
 
 const modelCache = new Map<string, Promise<LoadedModel | null>>();
 
-/** Parsed model for an asset id; null when the asset is gone or unparsable. */
+async function fetchBytes(id: string): Promise<ArrayBuffer | null> {
+  const builtin = builtinModelFor(id);
+  if (builtin) {
+    const res = await fetch(builtinModelUrl(builtin));
+    if (!res.ok) throw new Error(`builtin model ${builtin.id}: HTTP ${res.status}`);
+    return res.arrayBuffer();
+  }
+  const rec = await withStore<AssetRecord | undefined>(
+    'readonly',
+    (s) => s.get(id) as IDBRequest<AssetRecord | undefined>,
+  );
+  return rec?.bytes ?? null;
+}
+
+/** Parsed model for an asset id (`builtin:` or IndexedDB); null when gone/unparsable. */
 export function loadModel(id: string): Promise<LoadedModel | null> {
   let entry = modelCache.get(id);
   if (!entry) {
-    entry = withStore<AssetRecord | undefined>('readonly', (s) => s.get(id) as IDBRequest<AssetRecord | undefined>)
-      .then((rec) => (rec ? parseGlb(rec.bytes) : null))
+    entry = fetchBytes(id)
+      .then((bytes) => (bytes ? parseGlb(bytes) : null))
       .catch(() => {
-        // transient IndexedDB failure — drop the entry so a later render retries
+        // transient failure (IndexedDB / network) — drop so a later render retries
         modelCache.delete(id);
         return null;
       });

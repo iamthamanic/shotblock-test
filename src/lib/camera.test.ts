@@ -1,5 +1,6 @@
-import { describe, expect, test } from 'vitest';
-import { analyzeShot, classifyAngle, depthAlong, forwardOf, primarySubject } from './camera';
+import { describe, expect, it, test } from 'vitest';
+import { analyzeShot, classifyAngle, depthAlong, forwardOf, pathPoints, primarySubject, samplePath, toMark } from './camera';
+import { classifyPath } from './movement';
 import { toTimecode, setupLetter, shotCode } from './ids';
 import type { Actor } from './types';
 
@@ -115,5 +116,49 @@ describe('setup letters and timecode', () => {
     expect(toTimecode(0)).toBe('00:00:00:00');
     expect(toTimecode(2.5)).toBe('00:00:02:12');
     expect(toTimecode(3661)).toBe('01:01:01:00');
+  });
+});
+
+describe('multi-keyframe path (libtv 运镜轨迹)', () => {
+  const mark = (z: number, focal = 35, x = 0) => ({ x, y: 1.5, z, tx: 0, ty: 1.4, tz: 0, focal });
+
+  it('two keyframes behave like the classic A→B lerp', () => {
+    const path = [mark(4, 24), mark(2, 24)].map(toMark);
+    const mid = samplePath(path, 0.5);
+    expect(mid.position.z).toBeCloseTo(3, 5);
+  });
+
+  it('three keyframes pass through the middle mark at t=0.5', () => {
+    const path = [mark(4), mark(3, 35, 1), mark(2)].map(toMark);
+    const mid = samplePath(path, 0.5);
+    expect(mid.position.x).toBeCloseTo(1, 1);
+    expect(mid.position.z).toBeCloseTo(3, 1);
+  });
+
+  it('focal interpolates piecewise across segments', () => {
+    const path = [mark(4, 24), mark(3, 50), mark(2, 50)].map(toMark);
+    expect(samplePath(path, 0.25).focal).toBeCloseTo(37, 0);
+    expect(samplePath(path, 0.75).focal).toBeCloseTo(50, 0);
+  });
+
+  it('pathPoints samples a smooth polyline', () => {
+    const pts = pathPoints([mark(4), mark(3, 35, 1), mark(2)], 8);
+    expect(pts).toHaveLength(9);
+    expect(pts[0][2]).toBeCloseTo(4, 5);
+    expect(pts[8][2]).toBeCloseTo(2, 5);
+  });
+});
+
+describe('classifyPath', () => {
+  const m = (z: number, x = 0) => ({ position: { x, y: 1.5, z }, target: { x: 0, y: 1.4, z: 0 }, focal: 35 });
+
+  it('joins distinct segment notes in order', () => {
+    const cls = classifyPath([m(5), m(3), { ...m(3), position: { x: 2.5, y: 1.5, z: 3 } }]);
+    expect(cls.note).toMatch(/Push in .* → Truck/);
+    expect(cls.movement).toBe('dollyIn');
+  });
+
+  it('single pair matches classifyMove behaviour', () => {
+    expect(classifyPath([m(5), m(3)]).movement).toBe('dollyIn');
   });
 });
