@@ -71,10 +71,6 @@ export async function recordAnimaticWebm(
   };
 
   return new Promise<Blob>((resolve, reject) => {
-    recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }));
-    recorder.onerror = () => reject(new Error('recording failed'));
-    recorder.start(250);
-
     let shotIndex = 0;
     let frameInShot = 0;
     draw(images[0]);
@@ -92,6 +88,20 @@ export async function recordAnimaticWebm(
         draw(images[shotIndex]);
       }
     }, 1000 / fps);
+
+    const cleanup = () => {
+      clearInterval(interval);
+      stream.getTracks().forEach((t) => t.stop());
+    };
+    recorder.onstop = () => {
+      cleanup();
+      resolve(new Blob(chunks, { type: 'video/webm' }));
+    };
+    recorder.onerror = () => {
+      cleanup();
+      reject(new Error('recording failed'));
+    };
+    recorder.start(250);
   });
 }
 

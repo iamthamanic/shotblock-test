@@ -17,23 +17,26 @@ export function PanoramaDome() {
   const url = useStore((s) => s.scene.envPanorama);
   const [entry, setEntry] = useState<LoadedPanorama | null>(null);
 
+  // The effect owns the texture it loads: cleanup disposes it whenever the
+  // url changes away (including clear-to-'') or the component unmounts.
   useEffect(() => {
     if (!url) return;
     let cancelled = false;
+    let loaded: Texture | null = null;
     new TextureLoader().load(url, (t) => {
       if (cancelled) {
         t.dispose();
         return;
       }
       t.colorSpace = SRGBColorSpace;
+      loaded = t;
       setEntry({ url, tex: t });
     });
     return () => {
       cancelled = true;
+      loaded?.dispose();
     };
   }, [url]);
-
-  useEffect(() => () => entry?.tex.dispose(), [entry]);
 
   // derive: only show the texture that matches the current url
   const texture = entry && entry.url === url ? entry.tex : null;

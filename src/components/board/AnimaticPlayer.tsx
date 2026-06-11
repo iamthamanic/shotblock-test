@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { downloadBlob, recordAnimaticWebm } from '../../lib/animaticExport';
 import { toTimecode } from '../../lib/ids';
 import { useStore } from '../../state/store';
 
 /** Animatic player: full-screen modal, or embedded in the bottom panel. */
 export function AnimaticPlayer({ embedded = false }: { embedded?: boolean }) {
-  const shots = useStore((s) => s.shots);
+  const allShots = useStore((s) => s.shots);
+  // shots without a captured frame would render <img src=""> — skip them,
+  // matching animaticTimeline and the printable sheet
+  const shots = useMemo(() => allShots.filter((s) => s.thumbnail), [allShots]);
   const setPlayerOpen = useStore((s) => s.setPlayerOpen);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);

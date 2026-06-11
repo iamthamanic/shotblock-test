@@ -584,7 +584,15 @@ export const useStore = create<ShotblockState>((set, get) => ({
       return { shots };
     }),
 
-  setScene: (patch) => set((s) => ({ scene: { ...s.scene, ...patch } })),
+  setScene: (patch) =>
+    set((s) => {
+      const next = { ...s.scene, ...patch };
+      // panoramas feed TextureLoader — only canvas-produced data URLs may pass
+      if ('envPanorama' in patch && next.envPanorama && !next.envPanorama.startsWith('data:image/')) {
+        next.envPanorama = '';
+      }
+      return { scene: next };
+    }),
   setDragging: (v) => set({ isDragging: v }),
   setPlayerOpen: (v) => set({ playerOpen: v }),
   setExportOpen: (v) => set({ exportOpen: v }),

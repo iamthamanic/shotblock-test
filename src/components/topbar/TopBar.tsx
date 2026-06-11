@@ -30,6 +30,7 @@ function Menu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -40,9 +41,51 @@ function Menu({
     return () => window.removeEventListener('mousedown', close);
   }, [open]);
 
+  // WAI-ARIA menu keyboard contract: arrows move focus, Escape closes
+  // and restores focus to the trigger, Tab closes.
+  const moveFocus = (dir: 1 | -1) => {
+    const buttons = Array.from(
+      ref.current?.querySelectorAll<HTMLButtonElement>('.menu-pop button:not(:disabled)') ?? [],
+    );
+    if (!buttons.length) return;
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    buttons[(at + dir + buttons.length) % buttons.length].focus();
+  };
+
+  const handleMenuKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      moveFocus(e.key === 'ArrowDown' ? 1 : -1);
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+      triggerRef.current?.focus();
+    } else if (e.key === 'Tab') {
+      setOpen(false);
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      const buttons = ref.current?.querySelectorAll<HTMLButtonElement>('.menu-pop button:not(:disabled)');
+      if (buttons?.length) buttons[e.key === 'Home' ? 0 : buttons.length - 1].focus();
+    }
+  };
+
   return (
-    <div className="menu" ref={ref}>
-      <button className="btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <div className="menu" ref={ref} onKeyDown={open ? handleMenuKey : undefined}>
+      <button
+        ref={triggerRef}
+        className="btn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        onKeyDown={(e) => {
+          if (!open && (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            setOpen(true);
+            requestAnimationFrame(() => {
+              ref.current?.querySelector<HTMLButtonElement>('.menu-pop button:not(:disabled)')?.focus();
+            });
+          }
+        }}
+      >
         {label} ▾
       </button>
       {open && (
