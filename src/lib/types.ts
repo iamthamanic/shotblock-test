@@ -56,6 +56,8 @@ export interface Actor {
   pose: ActorPose;
   /** joint overrides on top of the pose preset (degrees, see PoseRig) */
   rig?: Partial<PoseRig>;
+  /** hidden from viewport render (outliner eye toggle); analysis unaffected */
+  hidden?: boolean;
   /** eyeline: which entity this character is looking at */
   lookTargetId?: string;
   /** blocking path: walk start/end marks */
@@ -82,7 +84,8 @@ export type PropKind =
   | 'tree'
   | 'car'
   | 'marker'
-  | 'crowd';
+  | 'crowd'
+  | 'model';
 
 export interface PropItem {
   id: string;
@@ -99,6 +102,10 @@ export interface PropItem {
   /** crowd kind only: array dimensions */
   rows?: number;
   cols?: number;
+  /** hidden from viewport render (outliner eye toggle) */
+  hidden?: boolean;
+  /** model kind only: imported GLB asset id (lib/modelAssets) */
+  assetId?: string;
 }
 
 export interface CameraMarkSnap {

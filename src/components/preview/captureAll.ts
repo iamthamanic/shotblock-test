@@ -6,7 +6,7 @@
  */
 
 import { useStore } from '../../state/store';
-import { previewGl } from './previewGl';
+import { capturePreviewJpeg } from './previewGl';
 
 const RENDER_SETTLE_MS = 350;
 const JPEG_QUALITY = 0.85;
@@ -28,12 +28,11 @@ export async function captureAllCameras(
   for (const [i, cam] of cameras.entries()) {
     useStore.getState().setActiveCamera(cam.id);
     await sleep(RENDER_SETTLE_MS);
-    const gl = previewGl.current;
-    if (!gl) {
+    const dataUrl = capturePreviewJpeg(JPEG_QUALITY);
+    if (!dataUrl) {
       skipped += 1;
       continue;
     }
-    const dataUrl = gl.domElement.toDataURL('image/jpeg', JPEG_QUALITY);
     useStore.getState().captureShot(dataUrl);
     captured += 1;
     onProgress?.(i + 1, cameras.length);

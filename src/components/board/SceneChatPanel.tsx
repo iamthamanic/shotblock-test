@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SCENE_CHAT_EXAMPLES } from '../../lib/sceneChat';
-import { LIGHTING_PRESETS, STYLE_PRESETS, TARGET_MODELS, type TargetModel } from '../../lib/prompt';
+import { KEY_LIGHT_PRESETS, LIGHTING_PRESETS, STYLE_PRESETS, TARGET_MODELS, type TargetModel } from '../../lib/prompt';
 import { useStore } from '../../state/store';
 
 /** Scene meta + deterministic text-to-scene builder (no API, fully local). */
@@ -80,6 +80,21 @@ export function SceneChatPanel() {
             {Object.keys(LIGHTING_PRESETS).map((k) => (
               <option key={k} value={k}>
                 {k}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="meta-keylight">Key light</label>
+          <select
+            id="meta-keylight"
+            title="Classic key-light position — previewed in the viewport, written into every prompt"
+            value={scene.keyLightKey}
+            onChange={(e) => setScene({ keyLightKey: e.target.value })}
+          >
+            {Object.entries(KEY_LIGHT_PRESETS).map(([k, p]) => (
+              <option key={k} value={k}>
+                {p.label}
               </option>
             ))}
           </select>

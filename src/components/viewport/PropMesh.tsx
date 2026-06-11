@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { crowdSlots } from '../../lib/crowd';
+import { ModelShape } from './ModelShape';
 import { useStore } from '../../state/store';
 import type { PropItem } from '../../lib/types';
 import { useGroundDrag } from './useGroundDrag';
@@ -251,6 +252,8 @@ function PropShape({ prop }: { prop: PropItem }): ReactNode {
       );
     case 'crowd':
       return <CrowdShape prop={prop} />;
+    case 'model':
+      return <ModelShape prop={prop} />;
     case 'cube':
     default:
       return (

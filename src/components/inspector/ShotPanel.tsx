@@ -1,6 +1,6 @@
 import { downloadDataUrl } from '../../lib/exporters';
 import { useStore } from '../../state/store';
-import { previewGl } from '../preview/previewGl';
+import { capturePreviewJpeg } from '../preview/previewGl';
 
 const RECAPTURE_DELAY_MS = 280;
 
@@ -24,9 +24,8 @@ export function ShotPanel() {
     updateCamera(targetCam.id, { x, y, z, tx, ty, tz, roll, focal, sensorId, aperture });
     setActiveCamera(targetCam.id);
     setTimeout(() => {
-      const gl = previewGl.current;
-      if (!gl) return;
-      updateShot(shot.id, { thumbnail: gl.domElement.toDataURL('image/jpeg', 0.85) });
+      const dataUrl = capturePreviewJpeg(0.85);
+      if (dataUrl) updateShot(shot.id, { thumbnail: dataUrl });
     }, RECAPTURE_DELAY_MS);
   };
 

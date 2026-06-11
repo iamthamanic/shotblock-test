@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AssetLibrary } from './AssetLibrary';
 import { useStore } from '../../state/store';
 import { PROP_DEFAULTS, PROP_LIBRARY } from '../../state/presets';
 import type { PropKind, Selection } from '../../lib/types';
@@ -31,31 +32,81 @@ function OutlinerRow({
   name,
   meta,
   active,
+  hidden,
 }: {
   sel: NonNullable<Selection>;
   name: string;
   meta?: string;
   active?: boolean;
+  /** undefined = entity type cannot be hidden (cameras) */
+  hidden?: boolean;
 }) {
   const select = useStore((s) => s.select);
   const setActiveCamera = useStore((s) => s.setActiveCamera);
   const duplicateEntity = useStore((s) => s.duplicateEntity);
   const removeEntity = useStore((s) => s.removeEntity);
+  const updateActor = useStore((s) => s.updateActor);
+  const updateProp = useStore((s) => s.updateProp);
+  const updateCamera = useStore((s) => s.updateCamera);
   const selected = useStore((s) => s.selection?.type === sel.type && s.selection.id === sel.id);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(name);
+
+  const patchEntity = (patch: { name?: string; hidden?: boolean }) => {
+    if (sel.type === 'actor') updateActor(sel.id, patch);
+    else if (sel.type === 'prop') updateProp(sel.id, patch);
+    else updateCamera(sel.id, patch);
+  };
+
+  const commitRename = () => {
+    setEditing(false);
+    const v = draft.trim();
+    if (v && v !== name) patchEntity({ name: v });
+  };
 
   return (
-    <div className={`outliner-row ${selected ? 'selected' : ''}`}>
-      <button
-        className="outliner-name"
-        onClick={() => {
-          select(sel);
-          if (sel.type === 'camera') setActiveCamera(sel.id);
-        }}
-      >
-        {active && <span className="outliner-active">→</span>}
-        {name}
-        {meta && <span className="outliner-meta">{meta}</span>}
-      </button>
+    <div className={`outliner-row ${selected ? 'selected' : ''} ${hidden ? 'is-hidden' : ''}`}>
+      {editing ? (
+        <input
+          className="outliner-rename"
+          value={draft}
+          autoFocus
+          aria-label={`Rename ${name}`}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commitRename}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commitRename();
+            if (e.key === 'Escape') setEditing(false);
+          }}
+        />
+      ) : (
+        <button
+          className="outliner-name"
+          title="Double-click to rename"
+          onClick={() => {
+            select(sel);
+            if (sel.type === 'camera') setActiveCamera(sel.id);
+          }}
+          onDoubleClick={() => {
+            setDraft(name);
+            setEditing(true);
+          }}
+        >
+          {active && <span className="outliner-active">→</span>}
+          {name}
+          {meta && <span className="outliner-meta">{meta}</span>}
+        </button>
+      )}
+      {hidden !== undefined && (
+        <button
+          className="icon-btn"
+          title={hidden ? 'Show in viewport' : 'Hide in viewport'}
+          aria-pressed={hidden}
+          onClick={() => patchEntity({ hidden: !hidden })}
+        >
+          {hidden ? '○' : '◉'}
+        </button>
+      )}
       <button className="icon-btn" title="Duplicate" onClick={() => duplicateEntity(sel)}>
         ⧉
       </button>
@@ -113,11 +164,17 @@ export function LeftPanel() {
       <div className="outliner">
         <p className="outliner-group">Characters</p>
         {actors.map((a) => (
-          <OutlinerRow key={a.id} sel={{ type: 'actor', id: a.id }} name={a.name} meta={a.pose === 'standing' ? '' : a.pose} />
+          <OutlinerRow
+            key={a.id}
+            sel={{ type: 'actor', id: a.id }}
+            name={a.name}
+            meta={a.pose === 'standing' ? '' : a.pose}
+            hidden={a.hidden ?? false}
+          />
         ))}
         <p className="outliner-group">Props & set</p>
         {props.map((p) => (
-          <OutlinerRow key={p.id} sel={{ type: 'prop', id: p.id }} name={p.name} />
+          <OutlinerRow key={p.id} sel={{ type: 'prop', id: p.id }} name={p.name} hidden={p.hidden ?? false} />
         ))}
         <p className="outliner-group">Cameras</p>
         {cameras.map((c) => (
@@ -130,6 +187,9 @@ export function LeftPanel() {
           />
         ))}
       </div>
+
+      <h3 className="panel-h">My models</h3>
+      <AssetLibrary />
 
       <h3 className="panel-h">Axis of action (180°)</h3>
       <div className="axis-tools">

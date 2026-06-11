@@ -21,6 +21,7 @@ const scene: SceneMeta = {
   styleText: '',
   targetModel: 'generic',
   envPanorama: '',
+  keyLightKey: 'none',
 };
 
 const shot: Shot = {

@@ -10,6 +10,7 @@ import { ASPECT_PRESETS } from '../../lib/lens';
 import { fileToPanoramaDataUrl } from '../../lib/panorama';
 import { useStore } from '../../state/store';
 import { captureAllCameras } from '../preview/captureAll';
+import { exportReferencePack } from '../preview/referencePack';
 import type { OverlayFlags } from '../../lib/types';
 
 const OVERLAY_KEYS: Array<{ key: keyof OverlayFlags; label: string }> = [
@@ -129,6 +130,7 @@ export function TopBar() {
   const fileRef = useRef<HTMLInputElement>(null);
   const panoRef = useRef<HTMLInputElement>(null);
   const [capturingAll, setCapturingAll] = useState(false);
+  const [packing, setPacking] = useState(false);
 
   const handleCaptureAll = async () => {
     if (capturingAll) return;
@@ -137,6 +139,16 @@ export function TopBar() {
       await captureAllCameras();
     } finally {
       setCapturingAll(false);
+    }
+  };
+
+  const handleReferencePack = async () => {
+    if (packing) return;
+    setPacking(true);
+    try {
+      await exportReferencePack();
+    } finally {
+      setPacking(false);
     }
   };
 
@@ -177,6 +189,11 @@ export function TopBar() {
             label: capturingAll ? 'Capturing…' : 'Capture all cameras → board',
             disabled: capturingAll || cameraCount === 0,
             onClick: handleCaptureAll,
+          },
+          {
+            label: packing ? 'Packing…' : 'Consistency reference pack (.zip)',
+            disabled: packing || cameraCount === 0,
+            onClick: handleReferencePack,
           },
           {
             label: 'Printable storyboard sheet',

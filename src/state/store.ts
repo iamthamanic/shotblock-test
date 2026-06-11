@@ -14,7 +14,7 @@ import { makeId, shotCode } from '../lib/ids';
 import { aspectRatioOf, getSensor, hFovForAspect, vFovForAspect } from '../lib/lens';
 import { classifyMove } from '../lib/movement';
 import { clampRig, isPoseKey } from '../lib/pose';
-import type { Movement, TargetModel } from '../lib/prompt';
+import { KEY_LIGHT_PRESETS, type Movement, type TargetModel } from '../lib/prompt';
 import { buildScene } from '../lib/sceneChat';
 import type {
   Actor,
@@ -42,6 +42,8 @@ export interface SceneMeta {
   aspectId: string;
   /** equirect 720° panorama data URL, '' = none */
   envPanorama: string;
+  /** key-light position preset (lib/prompt KEY_LIGHT_PRESETS), 'none' = off */
+  keyLightKey: string;
 }
 
 export interface ShotblockState {
@@ -70,9 +72,12 @@ export interface ShotblockState {
   motionScrub: number;
   selectedShotId: string | null;
   inspectorTab: 'object' | 'camera' | 'shot';
+  /** render only this actor on a bare stage (turnaround captures), null = off */
+  soloActorId: string | null;
 
   addActor: () => void;
   addProp: (kind: PropKind) => void;
+  addModelProp: (assetId: string, name: string, dims: { w: number; d: number; h: number }) => void;
   addCamera: () => void;
   updateActor: (id: string, patch: Partial<Actor>) => void;
   updateProp: (id: string, patch: Partial<PropItem>) => void;
@@ -106,6 +111,7 @@ export interface ShotblockState {
   setPreviewLarge: (v: boolean) => void;
   selectShot: (id: string | null) => void;
   setInspectorTab: (t: 'object' | 'camera' | 'shot') => void;
+  setSoloActor: (id: string | null) => void;
   buildFromChat: (text: string) => void;
   loadSample: () => void;
   newProject: () => void;
@@ -141,6 +147,7 @@ function defaultScene(): SceneMeta {
     targetModel: 'generic',
     aspectId: '16:9',
     envPanorama: '',
+    keyLightKey: 'none',
   };
 }
 
@@ -238,6 +245,10 @@ function projectState(p: PersistedProject) {
         typeof p.scene?.envPanorama === 'string' && p.scene.envPanorama.startsWith('data:image/')
           ? p.scene.envPanorama
           : '',
+      keyLightKey:
+        typeof p.scene?.keyLightKey === 'string' && p.scene.keyLightKey in KEY_LIGHT_PRESETS
+          ? p.scene.keyLightKey
+          : 'none',
     },
     activeCameraId: p.activeCameraId ?? p.cameras[0]?.id ?? null,
   };
@@ -274,6 +285,7 @@ export const useStore = create<ShotblockState>((set, get) => ({
   motionScrub: 0,
   selectedShotId: null,
   inspectorTab: 'object',
+  soloActorId: null,
 
   addActor: () =>
     set((s) => {
@@ -294,6 +306,20 @@ export const useStore = create<ShotblockState>((set, get) => ({
   addProp: (kind) =>
     set((s) => {
       const p = makeProp(kind, s.props.filter((x) => x.kind === kind).length + 1);
+      return { props: [...s.props, p], selection: { type: 'prop', id: p.id } };
+    }),
+
+  addModelProp: (assetId, name, dims) =>
+    set((s) => {
+      const p: PropItem = {
+        ...makeProp('model', s.props.filter((x) => x.kind === 'model').length + 1),
+        name,
+        assetId,
+        // natural GLB size, clamped so a giant export still lands on stage
+        w: Math.min(Math.max(dims.w, 0.05), 20),
+        d: Math.min(Math.max(dims.d, 0.05), 20),
+        h: Math.min(Math.max(dims.h, 0.02), 12),
+      };
       return { props: [...s.props, p], selection: { type: 'prop', id: p.id } };
     }),
 
@@ -605,6 +631,7 @@ export const useStore = create<ShotblockState>((set, get) => ({
   setPreviewLarge: (v) => set({ previewLarge: v }),
   selectShot: (id) => set({ selectedShotId: id, inspectorTab: id ? 'shot' : 'object' }),
   setInspectorTab: (t) => set({ inspectorTab: t }),
+  setSoloActor: (id) => set({ soloActorId: id }),
 
   buildFromChat: (text) =>
     set((s) => {

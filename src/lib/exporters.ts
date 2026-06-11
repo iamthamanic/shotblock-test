@@ -8,12 +8,21 @@ import { colorName } from './color';
 import { toTimecode } from './ids';
 import { getSensor } from './lens';
 import { poseDescriptor } from './pose';
-import { buildPrompt, LIGHTING_PRESETS, STYLE_PRESETS, type PromptInput, type TargetModel } from './prompt';
+import {
+  buildPrompt,
+  KEY_LIGHT_PRESETS,
+  LIGHTING_PRESETS,
+  STYLE_PRESETS,
+  type PromptInput,
+  type TargetModel,
+} from './prompt';
 import type { SceneMeta } from '../state/store';
 import type { Actor, Shot, ShotActorSnap } from './types';
 
 export function resolveLighting(scene: SceneMeta): string {
-  return scene.lightingText.trim() || LIGHTING_PRESETS[scene.lightingKey] || '';
+  const mood = scene.lightingText.trim() || LIGHTING_PRESETS[scene.lightingKey] || '';
+  const key = KEY_LIGHT_PRESETS[scene.keyLightKey]?.phrase ?? '';
+  return [mood, key].filter(Boolean).join('; ');
 }
 
 export function resolveStyle(scene: SceneMeta): string {

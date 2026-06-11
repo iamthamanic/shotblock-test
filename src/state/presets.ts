@@ -35,6 +35,7 @@ export const PROP_DEFAULTS: Record<PropKind, PropDefaults> = {
   car: { label: 'Car', w: 1.8, d: 4.4, h: 1.45, color: '#495867' },
   marker: { label: 'Marker', w: 0.5, d: 0.5, h: 0.02, color: '#e63946' },
   crowd: { label: 'Crowd', w: 2.4, d: 2.4, h: 1.7, color: '#5e646e' },
+  model: { label: 'Model', w: 1, d: 1, h: 1, color: '#8d99ae' },
 };
 
 export const PROP_LIBRARY: PropKind[] = [

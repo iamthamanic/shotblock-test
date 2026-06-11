@@ -577,3 +577,55 @@
 .joint-group .field {
   margin: 2px 0;
 }
+
+/* ---- outliner management (rename / hide) ---- */
+.outliner-row.is-hidden .outliner-name {
+  opacity: 0.45;
+}
+
+.outliner-rename {
+  flex: 1;
+  min-width: 0;
+  font: 500 11px 'IBM Plex Mono', monospace;
+  background: var(--bg-deep, #0d0e13);
+  color: var(--ink, #e8e4d8);
+  border: 1px solid var(--accent, #e8b04b);
+  border-radius: 3px;
+  padding: 2px 6px;
+}
+
+/* ---- asset library ---- */
+.asset-lib {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.asset-lib .add-main {
+  width: 100%;
+}
+
+.asset-name {
+  cursor: default;
+}
+
+.asset-error {
+  font: 500 10px 'IBM Plex Mono', monospace;
+  color: #e07a5f;
+  margin: 2px 0;
+}
+
+.asset-sources {
+  font: 500 10px 'IBM Plex Mono', monospace;
+  color: var(--ink-dim, #8b93a3);
+  margin: 4px 0 0;
+}
+
+.asset-sources a {
+  color: var(--accent, #e8b04b);
+  text-decoration: none;
+}
+
+.asset-sources a:hover {
+  text-decoration: underline;
+}

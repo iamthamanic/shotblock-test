@@ -43,6 +43,7 @@ const scene: SceneMeta = {
   targetModel: 'generic',
   aspectId: '16:9',
   envPanorama: '',
+  keyLightKey: 'none',
 };
 
 describe('crowd array (libtv 群众阵列)', () => {

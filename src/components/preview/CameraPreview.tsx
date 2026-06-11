@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PerspectiveCamera } from '@react-three/drei';
 import type { PerspectiveCamera as ThreePerspectiveCamera } from 'three';
 import { liveLineStatus } from '../../lib/boardChecks';
@@ -10,7 +10,21 @@ import { ANGLE_WORDS } from '../../lib/prompt';
 import { useStore } from '../../state/store';
 import type { CameraItem } from '../../lib/types';
 import { SceneContent } from '../viewport/SceneContent';
-import { previewGl } from './previewGl';
+import { capturePreviewJpeg, previewGl } from './previewGl';
+
+/** Registers gl/scene/camera so capture pipelines can force a synchronous render. */
+function PreviewBridge() {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    previewGl.current = { gl, scene, camera: camera as ThreePerspectiveCamera };
+    return () => {
+      previewGl.current = null;
+    };
+  }, [gl, scene, camera]);
+  return null;
+}
 
 function SyncedCamera({ cam, aspect }: { cam: CameraItem; aspect: number }) {
   const ref = useRef<ThreePerspectiveCamera>(null);
@@ -113,9 +127,8 @@ export function CameraPreview() {
   const hasMarks = Boolean(live.markA && live.markB);
 
   const handleCapture = () => {
-    const gl = previewGl.current;
-    if (!gl) return;
-    captureShot(gl.domElement.toDataURL('image/jpeg', 0.85));
+    const dataUrl = capturePreviewJpeg(0.85);
+    if (dataUrl) captureShot(dataUrl);
   };
 
   const lineHud =
@@ -155,16 +168,10 @@ export function CameraPreview() {
       </div>
 
       <div className="preview-frame" style={{ aspectRatio: `${aspect}` }}>
-        <Canvas
-          gl={{ preserveDrawingBuffer: true }}
-          dpr={[1.5, 2]}
-          shadows
-          onCreated={({ gl }) => {
-            previewGl.current = gl;
-          }}
-        >
+        <Canvas gl={{ preserveDrawingBuffer: true }} dpr={[1.5, 2]} shadows>
           <color attach="background" args={['#101117']} />
           <fog attach="fog" args={['#101117', 18, 50]} />
+          <PreviewBridge />
           <SyncedCamera cam={cam} aspect={aspect} />
           <SceneContent interactive={false} />
         </Canvas>

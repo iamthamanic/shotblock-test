@@ -100,6 +100,10 @@ function Mannequin({ actor }: { actor: Actor }) {
         </mesh>
         {/* head */}
         <group position={[0, torsoLen, 0]} rotation={[-rad(rig.headPitch), rad(rig.headYaw), 0]}>
+          <mesh position={[0, h * 0.035, 0]} castShadow>
+            <cylinderGeometry args={[h * 0.035, h * 0.045, h * 0.08, 10]} />
+            {mat(SKIN, 0.7)}
+          </mesh>
           <mesh position={[0, h * SEG.neckHead, 0]} castShadow>
             <sphereGeometry args={[h * SEG.headR, 18, 14]} />
             {mat(SKIN, 0.6)}

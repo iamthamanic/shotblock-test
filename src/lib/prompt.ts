@@ -133,6 +133,33 @@ export const LIGHTING_PRESETS: Record<string, string> = {
   volumetric: 'Volumetric light rays cutting through haze',
 };
 
+export interface KeyLightPreset {
+  label: string;
+  /** prompt clause, appended to the lighting sentence */
+  phrase: string;
+  /** azimuth degrees relative to the camera axis; positive = camera-left */
+  az: number;
+  /** elevation degrees above the subject's eye line */
+  el: number;
+}
+
+/**
+ * Classic key-light positions (libtv parity: 主光位预设). Camera-relative so
+ * "camera-left" stays true whichever way the shot faces; the viewport places
+ * a real light from the same direction for previewing.
+ */
+export const KEY_LIGHT_PRESETS: Record<string, KeyLightPreset> = {
+  none: { label: '— none —', phrase: '', az: 0, el: 0 },
+  front: { label: 'Front (flat)', phrase: 'flat front key light on the camera axis', az: 0, el: 18 },
+  rembrandtL: { label: 'Rembrandt L', phrase: 'Rembrandt key from camera-left, 45° high', az: 45, el: 45 },
+  rembrandtR: { label: 'Rembrandt R', phrase: 'Rembrandt key from camera-right, 45° high', az: -45, el: 45 },
+  sideL: { label: 'Side L (split)', phrase: 'hard side key from camera-left, split lighting', az: 90, el: 20 },
+  sideR: { label: 'Side R (split)', phrase: 'hard side key from camera-right, split lighting', az: -90, el: 20 },
+  rim: { label: 'Backlight rim', phrase: 'key behind the subject, strong rim light silhouette', az: 180, el: 35 },
+  top: { label: 'Top (butterfly)', phrase: 'top key light straight down, butterfly shadows', az: 0, el: 80 },
+  under: { label: 'Underlight', phrase: 'underlight from below the face, unsettling horror feel', az: 0, el: -35 },
+};
+
 export const STYLE_PRESETS: Record<string, string> = {
   cinematic35: 'Cinematic, shot on 35mm film, fine grain, filmic contrast',
   documentary: 'Gritty 16mm documentary film look, visible grain',

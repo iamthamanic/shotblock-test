@@ -7,12 +7,14 @@ import { LeftPanel } from './components/outliner/LeftPanel';
 import { CameraPreview } from './components/preview/CameraPreview';
 import { TopBar } from './components/topbar/TopBar';
 import { Viewport } from './components/viewport/Viewport';
+import { useViewportHotkeys } from './hooks/useViewportHotkeys';
 import { useStore } from './state/store';
 
 export default function App() {
   const playerOpen = useStore((s) => s.playerOpen);
   const exportOpen = useStore((s) => s.exportOpen);
   const [noteDismissed, setNoteDismissed] = useState(false);
+  useViewportHotkeys();
 
   return (
     <div className="app">

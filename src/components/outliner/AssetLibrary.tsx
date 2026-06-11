@@ -1,0 +1,113 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  deleteAsset,
+  importGlbFile,
+  listAssets,
+  loadModel,
+  type AssetMeta,
+} from '../../lib/modelAssets';
+import { useStore } from '../../state/store';
+
+const CC0_SOURCES = [
+  { label: 'poly.pizza', url: 'https://poly.pizza' },
+  { label: 'Kenney', url: 'https://kenney.nl/assets' },
+  { label: 'Quaternius', url: 'https://quaternius.com' },
+];
+
+/**
+ * "My models" — the no-backend take on libtv's cloud asset library:
+ * imported .glb files live in IndexedDB and can be placed into any
+ * project. CC0 sources cover the "get more assets" path.
+ */
+export function AssetLibrary() {
+  const addModelProp = useStore((s) => s.addModelProp);
+  const [assets, setAssets] = useState<AssetMeta[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const refresh = useCallback(() => {
+    listAssets()
+      .then(setAssets)
+      .catch(() => setAssets([]));
+  }, []);
+  useEffect(refresh, [refresh]);
+
+  const handleImport = async (file: File) => {
+    setBusy(true);
+    setError('');
+    try {
+      const { meta, size } = await importGlbFile(file);
+      addModelProp(meta.id, meta.name, { w: size.x, d: size.z, h: size.y });
+      refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Import failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const place = async (asset: AssetMeta) => {
+    const model = await loadModel(asset.id);
+    addModelProp(
+      asset.id,
+      asset.name,
+      model ? { w: model.size.x, d: model.size.z, h: model.size.y } : { w: 1, d: 1, h: 1 },
+    );
+  };
+
+  return (
+    <div className="asset-lib">
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".glb"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void handleImport(file);
+        }}
+      />
+      <button className="btn add-main" disabled={busy} onClick={() => fileRef.current?.click()}>
+        {busy ? 'Importing…' : '＋ Import .glb'}
+      </button>
+      {error && (
+        <p className="asset-error" role="alert">
+          {error}
+        </p>
+      )}
+      {assets.map((a) => (
+        <div className="outliner-row" key={a.id}>
+          <span className="outliner-name asset-name" title={`${a.sizeKB} KB`}>
+            {a.name}
+            <span className="outliner-meta">{a.sizeKB > 1024 ? `${(a.sizeKB / 1024).toFixed(1)}MB` : `${a.sizeKB}KB`}</span>
+          </span>
+          <button className="icon-btn" title="Place in scene" onClick={() => void place(a)}>
+            ＋
+          </button>
+          <button
+            className="icon-btn"
+            title="Delete from library"
+            onClick={() => {
+              void deleteAsset(a.id).then(refresh);
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      ))}
+      <p className="asset-sources">
+        CC0 models:{' '}
+        {CC0_SOURCES.map((s, i) => (
+          <span key={s.url}>
+            {i > 0 && ' · '}
+            <a href={s.url} target="_blank" rel="noopener noreferrer">
+              {s.label}
+            </a>
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
