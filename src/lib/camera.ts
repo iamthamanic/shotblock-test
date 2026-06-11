@@ -4,7 +4,17 @@
  * docs/research/storyboard-conventions.md §2).
  */
 
-import { depthOfField, frameHeightAtDepth, getSensor, hFovDeg, vFovDeg, type DofResult } from './lens';
+import {
+  depthOfField,
+  frameHeightAtDepth,
+  getSensor,
+  hFovDeg,
+  hFovForAspect,
+  vFovDeg,
+  vFovForAspect,
+  type DofResult,
+} from './lens';
+import { lerpMark, type CameraMark } from './movement';
 import type { CameraAngle } from './prompt';
 import { classifyShotSize, type ShotSizeBand } from './shotSize';
 import type { Actor, CameraItem, ShotCameraSnap } from './types';
@@ -98,10 +108,14 @@ export interface ShotAnalysis {
 }
 
 /** Everything the HUD and the capture pipeline need, from camera + actors. */
-export function analyzeShot(cam: CameraLike, actors: readonly Actor[]): ShotAnalysis {
+export function analyzeShot(
+  cam: CameraLike,
+  actors: readonly Actor[],
+  aspect?: number,
+): ShotAnalysis {
   const sensor = getSensor(cam.sensorId);
-  const vfov = vFovDeg(sensor, cam.focal);
-  const hfov = hFovDeg(sensor, cam.focal);
+  const vfov = aspect ? vFovForAspect(sensor, cam.focal, aspect) : vFovDeg(sensor, cam.focal);
+  const hfov = aspect ? hFovForAspect(sensor, cam.focal, aspect) : hFovDeg(sensor, cam.focal);
   const subject = primarySubject(cam, actors);
   const angle = classifyAngle(cam);
   if (!subject) {
@@ -142,5 +156,35 @@ export function snapCamera(cam: CameraItem): ShotCameraSnap {
     sensorId: cam.sensorId,
     aperture: cam.aperture,
     movement: cam.movement,
+    markA: cam.markA,
+    markB: cam.markB,
+  };
+}
+
+function toMark(m: { x: number; y: number; z: number; tx: number; ty: number; tz: number; focal: number }): CameraMark {
+  return {
+    position: { x: m.x, y: m.y, z: m.z },
+    target: { x: m.tx, y: m.ty, z: m.tz },
+    focal: m.focal,
+  };
+}
+
+/**
+ * Effective camera pose for rendering: when both A/B move marks exist AND
+ * the scrub is engaged (>0), interpolate between the marks; at scrub 0 the
+ * live camera fields apply so direct manipulation stays visible.
+ */
+export function effectivePose(cam: CameraItem, scrub: number): CameraItem {
+  if (!cam.markA || !cam.markB || scrub <= 0) return cam;
+  const m = lerpMark(toMark(cam.markA), toMark(cam.markB), scrub);
+  return {
+    ...cam,
+    x: m.position.x,
+    y: m.position.y,
+    z: m.position.z,
+    tx: m.target.x,
+    ty: m.target.y,
+    tz: m.target.z,
+    focal: Math.round(m.focal),
   };
 }

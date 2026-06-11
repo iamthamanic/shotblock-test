@@ -20,14 +20,16 @@ export function CameraGizmo({ cam }: Props) {
   const updateCamera = useStore((s) => s.updateCamera);
   const selected = useStore((s) => s.selection?.type === 'camera' && s.selection.id === cam.id);
   const active = useStore((s) => s.activeCameraId === cam.id);
+  const showLabels = useStore((s) => s.overlays.labels);
 
-  const drag = useGroundDrag(
-    (x, z) => updateCamera(cam.id, { x, z }),
-    () => {
+  const drag = useGroundDrag({
+    getOrigin: () => ({ x: cam.x, z: cam.z }),
+    onMove: (x, z) => updateCamera(cam.id, { x, z }),
+    onPick: () => {
       select({ type: 'camera', id: cam.id });
       setActiveCamera(cam.id);
     },
-  );
+  });
 
   const { quaternion, frustum } = useMemo(() => {
     const dir = new Vector3(cam.tx - cam.x, cam.ty - cam.y, cam.tz - cam.z).normalize();
@@ -72,6 +74,7 @@ export function CameraGizmo({ cam }: Props) {
           opacity={active ? 0.85 : 0.4}
         />
       ))}
+      {showLabels && (
       <Html position={[0, 0.28, 0]} center distanceFactor={11} zIndexRange={[20, 0]}>
         <div
           style={{
@@ -88,6 +91,7 @@ export function CameraGizmo({ cam }: Props) {
           {cam.name} · {cam.focal}mm
         </div>
       </Html>
+      )}
     </group>
   );
 }

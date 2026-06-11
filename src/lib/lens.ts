@@ -26,7 +26,7 @@ export const SENSORS: readonly SensorFormat[] = [
 
 export const DEFAULT_SENSOR_ID = 's35-169';
 
-export const CINEMA_PRIMES = [16, 24, 35, 50, 85, 135] as const;
+export const CINEMA_PRIMES = [14, 18, 24, 28, 35, 50, 65, 85, 100, 135] as const;
 
 export const APERTURES = [1.4, 2, 2.8, 4, 5.6, 8, 11, 16] as const;
 
@@ -115,4 +115,43 @@ export function formatDof(d: DofResult): string {
   const near = d.nearM.toFixed(2);
   if (d.farM === Infinity) return `${near} m–∞`;
   return `${near}–${d.farM.toFixed(2)} m (${d.totalM.toFixed(2)} m)`;
+}
+
+/** Project aspect ratios (delivery formats), wider than tall except 9:16. */
+export const ASPECT_PRESETS: Array<{ id: string; ratio: number }> = [
+  { id: '16:9', ratio: 16 / 9 },
+  { id: '1.85:1', ratio: 1.85 },
+  { id: '2.39:1', ratio: 2.39 },
+  { id: '4:3', ratio: 4 / 3 },
+  { id: '9:16', ratio: 9 / 16 },
+];
+
+export function aspectRatioOf(id: string): number {
+  return ASPECT_PRESETS.find((a) => a.id === id)?.ratio ?? 16 / 9;
+}
+
+/**
+ * Sensor extraction: the active area used when delivering at `aspect`
+ * from a sensor — full width with cropped height when the delivery is
+ * wider than the sensor, full height with cropped width when taller.
+ */
+export function extractionArea(
+  sensor: SensorFormat,
+  aspect: number,
+): { width: number; height: number } {
+  const sensorAspect = sensor.width / sensor.height;
+  if (aspect >= sensorAspect) {
+    return { width: sensor.width, height: sensor.width / aspect };
+  }
+  return { width: sensor.height * aspect, height: sensor.height };
+}
+
+/** Vertical FOV (deg) for a focal length at a given delivery aspect. */
+export function vFovForAspect(sensor: SensorFormat, focal: number, aspect: number): number {
+  return fovDeg(extractionArea(sensor, aspect).height, focal);
+}
+
+/** Horizontal FOV (deg) for a focal length at a given delivery aspect. */
+export function hFovForAspect(sensor: SensorFormat, focal: number, aspect: number): number {
+  return fovDeg(extractionArea(sensor, aspect).width, focal);
 }

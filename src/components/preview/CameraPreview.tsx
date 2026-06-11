@@ -3,19 +3,19 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { PerspectiveCamera } from '@react-three/drei';
 import type { PerspectiveCamera as ThreePerspectiveCamera } from 'three';
 import { liveLineStatus } from '../../lib/boardChecks';
-import { analyzeShot } from '../../lib/camera';
+import { analyzeShot, effectivePose } from '../../lib/camera';
 import { isJumpCutRisk } from '../../lib/continuity';
-import { getSensor, vFovDeg } from '../../lib/lens';
+import { aspectRatioOf, getSensor, vFovForAspect } from '../../lib/lens';
 import { ANGLE_WORDS } from '../../lib/prompt';
 import { useStore } from '../../state/store';
 import type { CameraItem } from '../../lib/types';
 import { SceneContent } from '../viewport/SceneContent';
 import { previewGl } from './previewGl';
 
-function SyncedCamera({ cam }: { cam: CameraItem }) {
+function SyncedCamera({ cam, aspect }: { cam: CameraItem; aspect: number }) {
   const ref = useRef<ThreePerspectiveCamera>(null);
   const sensor = getSensor(cam.sensorId);
-  const fov = vFovDeg(sensor, cam.focal);
+  const fov = vFovForAspect(sensor, cam.focal, aspect);
 
   useFrame(() => {
     const c = ref.current;
@@ -36,26 +36,51 @@ export function CameraPreview() {
   const shots = useStore((s) => s.shots);
   const axisAId = useStore((s) => s.axisAId);
   const axisBId = useStore((s) => s.axisBId);
+  const lockedSide = useStore((s) => s.lockedSide);
   const activeCameraId = useStore((s) => s.activeCameraId);
   const setActiveCamera = useStore((s) => s.setActiveCamera);
   const captureShot = useStore((s) => s.captureShot);
+  const overlays = useStore((s) => s.overlays);
+  const aspectId = useStore((s) => s.scene.aspectId);
+  const motionScrub = useStore((s) => s.motionScrub);
+  const setMotionScrub = useStore((s) => s.setMotionScrub);
+  const previewLarge = useStore((s) => s.previewLarge);
+  const setPreviewLarge = useStore((s) => s.setPreviewLarge);
 
-  const cam = cameras.find((c) => c.id === activeCameraId) ?? cameras[0];
+  const live = cameras.find((c) => c.id === activeCameraId) ?? cameras[0];
+  const cam = useMemo(
+    () => (live ? effectivePose(live, motionScrub) : undefined),
+    [live, motionScrub],
+  );
+  const aspect = aspectRatioOf(aspectId);
 
   // drop the renderer handle when this preview unmounts
   useEffect(() => () => {
     previewGl.current = null;
   }, []);
 
-  const analysis = useMemo(() => (cam ? analyzeShot(cam, actors) : null), [cam, actors]);
-
-  const lineStatus = useMemo(
-    () =>
-      cam
-        ? liveLineStatus(shots, { x: cam.x, z: cam.z }, actors, axisAId, axisBId)
-        : ({ kind: 'none' } as const),
-    [cam, shots, actors, axisAId, axisBId],
+  const analysis = useMemo(
+    () => (cam ? analyzeShot(cam, actors, aspect) : null),
+    [cam, actors, aspect],
   );
+
+  const lineStatus = useMemo(() => {
+    if (!cam) return { kind: 'none' } as const;
+    if (lockedSide !== 0) {
+      const a = actors.find((x) => x.id === axisAId);
+      const b = actors.find((x) => x.id === axisBId);
+      if (!a || !b) return { kind: 'none' } as const;
+      const now = liveLineStatus([], { x: cam.x, z: cam.z }, actors, axisAId, axisBId);
+      if (now.kind === 'first') {
+        if (now.side === 0) return { kind: 'neutral' } as const;
+        return now.side === lockedSide
+          ? ({ kind: 'ok' } as const)
+          : ({ kind: 'cross', prevCode: 'LOCK' } as const);
+      }
+      return now;
+    }
+    return liveLineStatus(shots, { x: cam.x, z: cam.z }, actors, axisAId, axisBId);
+  }, [cam, shots, actors, axisAId, axisBId, lockedSide]);
 
   const jumpRisk = useMemo(() => {
     if (!cam || !analysis?.subject) return false;
@@ -77,7 +102,7 @@ export function CameraPreview() {
     );
   }, [cam, analysis, shots]);
 
-  if (!cam) {
+  if (!live || !cam) {
     return (
       <div className="preview-wrap">
         <p className="inspector-empty">Add a camera to see its frame.</p>
@@ -85,8 +110,7 @@ export function CameraPreview() {
     );
   }
 
-  const sensor = getSensor(cam.sensorId);
-  const aspect = sensor.width / sensor.height;
+  const hasMarks = Boolean(live.markA && live.markB);
 
   const handleCapture = () => {
     const gl = previewGl.current;
@@ -106,12 +130,12 @@ export function CameraPreview() {
     ) : null;
 
   return (
-    <div className="preview-wrap">
+    <div className={`preview-wrap ${previewLarge ? 'preview-large' : ''}`}>
       <div className="preview-head">
         <span className="preview-title">Camera preview</span>
         <select
           className="preview-cam-select"
-          value={cam.id}
+          value={live.id}
           onChange={(e) => setActiveCamera(e.target.value)}
           aria-label="Active camera"
         >
@@ -121,22 +145,38 @@ export function CameraPreview() {
             </option>
           ))}
         </select>
+        <button
+          className="icon-btn"
+          title={previewLarge ? 'Smaller preview' : 'Larger preview'}
+          onClick={() => setPreviewLarge(!previewLarge)}
+        >
+          {previewLarge ? '⊟' : '⊞'}
+        </button>
       </div>
 
       <div className="preview-frame" style={{ aspectRatio: `${aspect}` }}>
-        <Canvas gl={{ preserveDrawingBuffer: true }} dpr={[1.5, 2]} shadows
+        <Canvas
+          gl={{ preserveDrawingBuffer: true }}
+          dpr={[1.5, 2]}
+          shadows
           onCreated={({ gl }) => {
             previewGl.current = gl;
           }}
         >
           <color attach="background" args={['#101117']} />
           <fog attach="fog" args={['#101117', 18, 50]} />
-          <SyncedCamera cam={cam} />
+          <SyncedCamera cam={cam} aspect={aspect} />
           <SceneContent interactive={false} />
         </Canvas>
 
         <div className="hud">
-          <div className="hud-thirds" />
+          {overlays.thirds && <div className="hud-thirds" />}
+          {overlays.safe && (
+            <>
+              <div className="hud-safe hud-safe-action" />
+              <div className="hud-safe hud-safe-title" />
+            </>
+          )}
           <span className="hud-pill hud-size">
             <b>{analysis?.band.code}</b> {analysis?.band.name}
           </span>
@@ -155,6 +195,23 @@ export function CameraPreview() {
           </span>
         </div>
       </div>
+
+      {hasMarks && (
+        <div className="motion-scrub" title="Preview the camera move between marks A and B">
+          <span className="mark-badge">A</span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.005}
+            value={motionScrub}
+            onChange={(e) => setMotionScrub(Number(e.target.value))}
+            aria-label="Motion scrub between marks A and B"
+          />
+          <span className="mark-badge">B</span>
+          <span className="scrub-pct">{Math.round(motionScrub * 100)}%</span>
+        </div>
+      )}
 
       <div className="capture-row">
         <button className="btn btn-accent capture-btn" onClick={handleCapture}>

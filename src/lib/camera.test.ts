@@ -25,6 +25,7 @@ const actor = (over: Partial<Actor> = {}): Actor => ({
   z: 0,
   rotY: 0,
   height: 1.75,
+  pose: 'standing' as const,
   ...over,
 });
 

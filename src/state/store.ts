@@ -1,17 +1,46 @@
 import { create } from 'zustand';
-import { analyzeShot, snapCamera } from '../lib/camera';
+import { analyzeShot, effectivePose, snapCamera } from '../lib/camera';
+import { sideOfAxis, type AxisSide } from '../lib/continuity';
+import { generateCoverage } from '../lib/coverage';
+import {
+  frameSubjectAs,
+  insertOn,
+  overTheShoulder,
+  povOf,
+  twoShot,
+  type FramingPreset,
+} from '../lib/framing';
 import { makeId, shotCode } from '../lib/ids';
-import { DEFAULT_SENSOR_ID } from '../lib/lens';
+import { aspectRatioOf, getSensor, hFovForAspect, vFovForAspect } from '../lib/lens';
+import { classifyMove } from '../lib/movement';
 import type { Movement, TargetModel } from '../lib/prompt';
-import type { Actor, CameraItem, PropItem, Selection, Shot } from '../lib/types';
+import { buildScene } from '../lib/sceneChat';
+import type {
+  Actor,
+  BottomTab,
+  CameraItem,
+  GizmoMode,
+  OverlayFlags,
+  PropItem,
+  PropKind,
+  Selection,
+  Shot,
+  ViewMode,
+} from '../lib/types';
+import { ACTOR_COLORS, demoScene, makeProp, sampleProject } from './presets';
 
 export interface SceneMeta {
+  projectName: string;
+  sceneName: string;
   description: string;
   lightingKey: string;
   lightingText: string;
   styleKey: string;
   styleText: string;
   targetModel: TargetModel;
+  aspectId: string;
+  /** equirect 720° panorama data URL, '' = none */
+  envPanorama: string;
 }
 
 export interface ShotblockState {
@@ -23,24 +52,44 @@ export interface ShotblockState {
   activeCameraId: string | null;
   axisAId: string | null;
   axisBId: string | null;
-  /** monotonic counter for setup letters (never reused after deletes) */
+  /** manually established working side (lock / re-establish); 0 = from shots */
+  lockedSide: AxisSide;
+  sideLocked: boolean;
   setupCounter: number;
   scene: SceneMeta;
   isDragging: boolean;
   playerOpen: boolean;
   exportOpen: boolean;
+  viewMode: ViewMode;
+  gizmoMode: GizmoMode;
+  overlays: OverlayFlags;
+  bottomTab: BottomTab;
+  previewLarge: boolean;
+  /** A→B motion scrub, 0..1 */
+  motionScrub: number;
+  selectedShotId: string | null;
+  inspectorTab: 'object' | 'camera' | 'shot';
 
   addActor: () => void;
-  addProp: (kind: PropItem['kind']) => void;
+  addProp: (kind: PropKind) => void;
   addCamera: () => void;
   updateActor: (id: string, patch: Partial<Actor>) => void;
   updateProp: (id: string, patch: Partial<PropItem>) => void;
   updateCamera: (id: string, patch: Partial<CameraItem>) => void;
   removeSelected: () => void;
+  removeEntity: (sel: NonNullable<Selection>) => void;
+  duplicateEntity: (sel: NonNullable<Selection>) => void;
   select: (sel: Selection) => void;
   setActiveCamera: (id: string) => void;
   setAxis: (aId: string | null, bId: string | null) => void;
+  reestablishSide: () => void;
+  toggleSideLock: () => void;
   aimActiveCameraAt: (actorId: string) => void;
+  frameActiveCameraAs: (preset: FramingPreset) => void;
+  generateCoverageCams: () => void;
+  setMark: (which: 'A' | 'B') => void;
+  clearMarks: () => void;
+  setMotionScrub: (t: number) => void;
   captureShot: (thumbnail: string) => void;
   updateShot: (id: string, patch: Partial<Shot>) => void;
   removeShot: (id: string) => void;
@@ -49,60 +98,18 @@ export interface ShotblockState {
   setDragging: (v: boolean) => void;
   setPlayerOpen: (v: boolean) => void;
   setExportOpen: (v: boolean) => void;
+  setViewMode: (v: ViewMode) => void;
+  setGizmoMode: (v: GizmoMode) => void;
+  toggleOverlay: (k: keyof OverlayFlags) => void;
+  setBottomTab: (t: BottomTab) => void;
+  setPreviewLarge: (v: boolean) => void;
+  selectShot: (id: string | null) => void;
+  setInspectorTab: (t: 'object' | 'camera' | 'shot') => void;
+  buildFromChat: (text: string) => void;
+  loadSample: () => void;
+  newProject: () => void;
   loadProject: (json: string) => boolean;
   serialize: () => string;
-}
-
-const ACTOR_COLORS = ['#e8b04b', '#5aa7d9', '#c96b6b', '#7bbf8e', '#b48ec9', '#d9985a'];
-const DEFAULT_MOVEMENT: Movement = 'static';
-
-function demoScene() {
-  const ava: Actor = {
-    id: makeId('actor'),
-    name: 'Ava',
-    color: ACTOR_COLORS[0],
-    x: -0.9,
-    z: 0,
-    rotY: -Math.PI / 2,
-    height: 1.7,
-  };
-  const ben: Actor = {
-    id: makeId('actor'),
-    name: 'Ben',
-    color: ACTOR_COLORS[1],
-    x: 0.9,
-    z: 0.2,
-    rotY: Math.PI / 2,
-    height: 1.82,
-  };
-  const table: PropItem = {
-    id: makeId('prop'),
-    name: 'Table',
-    kind: 'box',
-    x: 0,
-    z: 0.1,
-    rotY: 0,
-    w: 1.1,
-    d: 0.8,
-    h: 0.75,
-    color: '#6b5d4a',
-  };
-  const camA: CameraItem = {
-    id: makeId('cam'),
-    name: 'CAM A',
-    x: -2.2,
-    y: 1.55,
-    z: 3.2,
-    tx: 0.9,
-    ty: 1.45,
-    tz: 0.2,
-    roll: 0,
-    focal: 50,
-    sensorId: DEFAULT_SENSOR_ID,
-    aperture: 2.8,
-    movement: DEFAULT_MOVEMENT,
-  };
-  return { actors: [ava, ben], props: [table], cameras: [camA] };
 }
 
 const STORAGE_KEY = 'shotblock-project-v1';
@@ -114,6 +121,8 @@ interface PersistedProject {
   shots: Shot[];
   axisAId: string | null;
   axisBId: string | null;
+  lockedSide?: AxisSide;
+  sideLocked?: boolean;
   setupCounter: number;
   scene: SceneMeta;
   activeCameraId: string | null;
@@ -121,29 +130,39 @@ interface PersistedProject {
 
 function defaultScene(): SceneMeta {
   return {
+    projectName: 'Untitled Project',
+    sceneName: 'INT. DINER — NIGHT',
     description: 'in a dim diner at night, rain streaking the window behind them',
     lightingKey: 'windowSoft',
     lightingText: '',
     styleKey: 'cinematic35',
     styleText: '',
     targetModel: 'generic',
+    aspectId: '16:9',
+    envPanorama: '',
   };
 }
+
+const DEFAULT_OVERLAYS: OverlayFlags = {
+  thirds: true,
+  safe: false,
+  axis: true,
+  eyelines: false,
+  paths: true,
+  labels: true,
+};
 
 const finite = (v: unknown, fallback: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 
-/**
- * Minimal runtime guards over untrusted project JSON (file load or
- * localStorage): clamp the numbers that drive geometry/timing, and drop
- * thumbnails that are not canvas-captured data URLs.
- */
+/** Minimal runtime guards over untrusted project JSON. */
 function sanitizeProject(p: PersistedProject): PersistedProject | null {
   if (!Array.isArray(p.actors) || !Array.isArray(p.cameras)) return null;
   return {
     ...p,
     actors: p.actors.map((a) => ({
       ...a,
+      pose: a.pose ?? ('standing' as const),
       x: finite(a.x, 0),
       z: finite(a.z, 0),
       rotY: finite(a.rotY, 0),
@@ -156,7 +175,9 @@ function sanitizeProject(p: PersistedProject): PersistedProject | null {
       rotY: finite(pr.rotY, 0),
       w: Math.max(finite(pr.w, 1), 0.05),
       d: Math.max(finite(pr.d, 1), 0.05),
-      h: Math.max(finite(pr.h, 1), 0.05),
+      ...(pr.rows !== undefined ? { rows: Math.min(Math.max(Math.round(finite(pr.rows, 3)), 1), 12) } : {}),
+      ...(pr.cols !== undefined ? { cols: Math.min(Math.max(Math.round(finite(pr.cols, 3)), 1), 12) } : {}),
+      h: Math.max(finite(pr.h, 1), 0.02),
     })),
     cameras: p.cameras.map((c) => ({
       ...c,
@@ -172,6 +193,11 @@ function sanitizeProject(p: PersistedProject): PersistedProject | null {
     })),
     shots: (Array.isArray(p.shots) ? p.shots : []).map((sh) => ({
       ...sh,
+      title: sh.title ?? '',
+      dialogue: sh.dialogue ?? '',
+      notes: sh.notes ?? '',
+      moveNote: sh.moveNote ?? '',
+      aspectId: sh.aspectId ?? '16:9',
       durationSec: Math.min(Math.max(finite(sh.durationSec, 2), 0.25), 600),
       thumbnail:
         typeof sh.thumbnail === 'string' && sh.thumbnail.startsWith('data:image/')
@@ -192,27 +218,40 @@ function loadPersisted(): PersistedProject | null {
   }
 }
 
+function projectState(p: PersistedProject) {
+  return {
+    actors: p.actors,
+    props: p.props ?? [],
+    cameras: p.cameras,
+    shots: p.shots ?? [],
+    axisAId: p.axisAId,
+    axisBId: p.axisBId,
+    lockedSide: (p.lockedSide ?? 0) as AxisSide,
+    sideLocked: p.sideLocked ?? false,
+    setupCounter: p.setupCounter ?? (p.shots?.length || 0),
+    scene: {
+      ...defaultScene(),
+      ...p.scene,
+      envPanorama:
+        typeof p.scene?.envPanorama === 'string' && p.scene.envPanorama.startsWith('data:image/')
+          ? p.scene.envPanorama
+          : '',
+    },
+    activeCameraId: p.activeCameraId ?? p.cameras[0]?.id ?? null,
+  };
+}
+
 function initialState() {
   const persisted = loadPersisted();
-  if (persisted) {
-    return {
-      actors: persisted.actors,
-      props: persisted.props ?? [],
-      cameras: persisted.cameras,
-      shots: persisted.shots ?? [],
-      axisAId: persisted.axisAId,
-      axisBId: persisted.axisBId,
-      setupCounter: persisted.setupCounter ?? (persisted.shots?.length || 0),
-      scene: { ...defaultScene(), ...persisted.scene },
-      activeCameraId: persisted.activeCameraId ?? persisted.cameras[0]?.id ?? null,
-    };
-  }
+  if (persisted) return projectState(persisted);
   const demo = demoScene();
   return {
     ...demo,
     shots: [] as Shot[],
     axisAId: demo.actors[0].id,
     axisBId: demo.actors[1].id,
+    lockedSide: 0 as AxisSide,
+    sideLocked: false,
     setupCounter: 0,
     scene: defaultScene(),
     activeCameraId: demo.cameras[0].id,
@@ -225,6 +264,14 @@ export const useStore = create<ShotblockState>((set, get) => ({
   isDragging: false,
   playerOpen: false,
   exportOpen: false,
+  viewMode: '3d',
+  gizmoMode: 'move',
+  overlays: DEFAULT_OVERLAYS,
+  bottomTab: 'shots',
+  previewLarge: false,
+  motionScrub: 0,
+  selectedShotId: null,
+  inspectorTab: 'object',
 
   addActor: () =>
     set((s) => {
@@ -237,24 +284,14 @@ export const useStore = create<ShotblockState>((set, get) => ({
         z: -1.5 - Math.floor(n / 5),
         rotY: 0,
         height: 1.75,
+        pose: 'standing',
       };
       return { actors: [...s.actors, a], selection: { type: 'actor', id: a.id } };
     }),
 
   addProp: (kind) =>
     set((s) => {
-      const p: PropItem = {
-        id: makeId('prop'),
-        name: kind === 'box' ? `Box ${s.props.length + 1}` : `Cylinder ${s.props.length + 1}`,
-        kind,
-        x: 2,
-        z: -2,
-        rotY: 0,
-        w: 1,
-        d: 1,
-        h: kind === 'box' ? 1 : 1.1,
-        color: '#7a7367',
-      };
+      const p = makeProp(kind, s.props.filter((x) => x.kind === kind).length + 1);
       return { props: [...s.props, p], selection: { type: 'prop', id: p.id } };
     }),
 
@@ -273,9 +310,9 @@ export const useStore = create<ShotblockState>((set, get) => ({
         tz: 0,
         roll: 0,
         focal: 35,
-        sensorId: DEFAULT_SENSOR_ID,
+        sensorId: getSensor('s35-169').id,
         aperture: 2.8,
-        movement: DEFAULT_MOVEMENT,
+        movement: 'static',
       };
       return {
         cameras: [...s.cameras, cam],
@@ -293,35 +330,89 @@ export const useStore = create<ShotblockState>((set, get) => ({
   updateCamera: (id, patch) =>
     set((s) => ({ cameras: s.cameras.map((c) => (c.id === id ? { ...c, ...patch } : c)) })),
 
-  removeSelected: () =>
+  removeEntity: (sel) =>
     set((s) => {
-      const sel = s.selection;
-      if (!sel) return s;
       if (sel.type === 'actor') {
         return {
           actors: s.actors.filter((a) => a.id !== sel.id),
           axisAId: s.axisAId === sel.id ? null : s.axisAId,
           axisBId: s.axisBId === sel.id ? null : s.axisBId,
-          selection: null,
+          selection: s.selection?.id === sel.id ? null : s.selection,
         };
       }
       if (sel.type === 'prop') {
-        return { props: s.props.filter((p) => p.id !== sel.id), selection: null };
+        return {
+          props: s.props.filter((p) => p.id !== sel.id),
+          selection: s.selection?.id === sel.id ? null : s.selection,
+        };
       }
       const cameras = s.cameras.filter((c) => c.id !== sel.id);
       return {
         cameras,
-        activeCameraId:
-          s.activeCameraId === sel.id ? (cameras[0]?.id ?? null) : s.activeCameraId,
-        selection: null,
+        activeCameraId: s.activeCameraId === sel.id ? (cameras[0]?.id ?? null) : s.activeCameraId,
+        selection: s.selection?.id === sel.id ? null : s.selection,
       };
     }),
 
-  select: (sel) => set({ selection: sel }),
+  removeSelected: () => {
+    const sel = get().selection;
+    if (sel) get().removeEntity(sel);
+  },
 
-  setActiveCamera: (id) => set({ activeCameraId: id }),
+  duplicateEntity: (sel) =>
+    set((s) => {
+      if (sel.type === 'actor') {
+        const src = s.actors.find((a) => a.id === sel.id);
+        if (!src) return s;
+        const copy: Actor = { ...src, id: makeId('actor'), name: `${src.name} copy`, x: src.x + 0.6, walkA: undefined, walkB: undefined };
+        return { actors: [...s.actors, copy], selection: { type: 'actor', id: copy.id } };
+      }
+      if (sel.type === 'prop') {
+        const src = s.props.find((p) => p.id === sel.id);
+        if (!src) return s;
+        const copy: PropItem = { ...src, id: makeId('prop'), name: `${src.name} copy`, x: src.x + 0.6 };
+        return { props: [...s.props, copy], selection: { type: 'prop', id: copy.id } };
+      }
+      const src = s.cameras.find((c) => c.id === sel.id);
+      if (!src) return s;
+      const copy: CameraItem = { ...src, id: makeId('cam'), name: `${src.name}'`, x: src.x + 0.5 };
+      return {
+        cameras: [...s.cameras, copy],
+        selection: { type: 'camera', id: copy.id },
+        activeCameraId: copy.id,
+      };
+    }),
 
-  setAxis: (aId, bId) => set({ axisAId: aId, axisBId: bId }),
+  select: (sel) =>
+    set((s) => ({
+      selection: sel,
+      inspectorTab: sel ? (sel.type === 'camera' ? 'camera' : 'object') : s.inspectorTab,
+    })),
+
+  setActiveCamera: (id) => set({ activeCameraId: id, motionScrub: 0 }),
+
+  setAxis: (aId, bId) => set({ axisAId: aId, axisBId: bId, lockedSide: 0, sideLocked: false }),
+
+  reestablishSide: () =>
+    set((s) => {
+      const cam = s.cameras.find((c) => c.id === s.activeCameraId);
+      const a = s.actors.find((x) => x.id === s.axisAId);
+      const b = s.actors.find((x) => x.id === s.axisBId);
+      if (!cam || !a || !b) return s;
+      const side = sideOfAxis({ x: a.x, z: a.z }, { x: b.x, z: b.z }, { x: cam.x, z: cam.z });
+      return { lockedSide: side, sideLocked: side !== 0 };
+    }),
+
+  toggleSideLock: () =>
+    set((s) => {
+      if (s.sideLocked) return { sideLocked: false, lockedSide: 0 as AxisSide };
+      const cam = s.cameras.find((c) => c.id === s.activeCameraId);
+      const a = s.actors.find((x) => x.id === s.axisAId);
+      const b = s.actors.find((x) => x.id === s.axisBId);
+      if (!cam || !a || !b) return s;
+      const side = sideOfAxis({ x: a.x, z: a.z }, { x: b.x, z: b.z }, { x: cam.x, z: cam.z });
+      return side === 0 ? s : { sideLocked: true, lockedSide: side };
+    }),
 
   aimActiveCameraAt: (actorId) =>
     set((s) => {
@@ -332,23 +423,143 @@ export const useStore = create<ShotblockState>((set, get) => ({
       return { cameras: s.cameras.map((c) => (c.id === cam.id ? { ...c, ...patch } : c)) };
     }),
 
-  captureShot: (thumbnail) =>
+  frameActiveCameraAs: (preset) =>
     set((s) => {
       const cam = s.cameras.find((c) => c.id === s.activeCameraId);
       if (!cam) return s;
-      const analysis = analyzeShot(cam, s.actors);
+      const aspect = aspectRatioOf(s.scene.aspectId);
+      const sensor = getSensor(cam.sensorId);
+      const vfov = vFovForAspect(sensor, cam.focal, aspect);
+      const hfov = hFovForAspect(sensor, cam.focal, aspect);
+      const subject =
+        (s.selection?.type === 'actor' && s.actors.find((a) => a.id === s.selection!.id)) ||
+        s.actors.find((a) => a.id === s.axisAId) ||
+        s.actors[0];
+      if (!subject) return s;
+      const other =
+        s.actors.find((a) => a.id === subject.lookTargetId) ||
+        s.actors.find((a) => a.id === (subject.id === s.axisAId ? s.axisBId : s.axisAId)) ||
+        s.actors.find((a) => a.id !== subject.id);
+
+      let pose;
+      if (preset === 'OTS') {
+        if (!other) return s;
+        pose = overTheShoulder(subject, other, { vfovDeg: vfov });
+      } else if (preset === 'TWO_SHOT') {
+        if (!other) return s;
+        const side = s.lockedSide || 1;
+        pose = twoShot(subject, other, { vfovDeg: vfov, hfovDeg: hfov, side: side as 1 | -1 });
+      } else if (preset === 'POV') {
+        pose = povOf(subject, other ? { x: other.x, z: other.z, height: other.height } : undefined);
+      } else if (preset === 'INSERT') {
+        pose = insertOn(subject, { vfovDeg: vfov, from: { x: cam.x, z: cam.z } });
+      } else {
+        pose = frameSubjectAs(preset, subject, { vfovDeg: vfov, from: { x: cam.x, z: cam.z } });
+      }
+      const patch = {
+        x: pose.position.x,
+        y: pose.position.y,
+        z: pose.position.z,
+        tx: pose.target.x,
+        ty: pose.target.y,
+        tz: pose.target.z,
+      };
+      return { cameras: s.cameras.map((c) => (c.id === cam.id ? { ...c, ...patch } : c)) };
+    }),
+
+  generateCoverageCams: () =>
+    set((s) => {
+      const a = s.actors.find((x) => x.id === s.axisAId);
+      const b = s.actors.find((x) => x.id === s.axisBId);
+      if (!a || !b) return s;
+      const cam = s.cameras.find((c) => c.id === s.activeCameraId);
+      const side =
+        s.lockedSide ||
+        (cam ? sideOfAxis({ x: a.x, z: a.z }, { x: b.x, z: b.z }, { x: cam.x, z: cam.z }) : 0) ||
+        1;
+      const aspect = aspectRatioOf(s.scene.aspectId);
+      const sensorId = cam?.sensorId ?? getSensor('s35-169').id;
+      const sensor = getSensor(sensorId);
+      const cams = generateCoverage(a, b, side as 1 | -1, {
+        vfovAt: (f) => vFovForAspect(sensor, f, aspect),
+        hfovAt: (f) => hFovForAspect(sensor, f, aspect),
+      });
+      const items: CameraItem[] = cams.map((c) => ({
+        id: makeId('cam'),
+        name: c.name,
+        x: c.position.x,
+        y: c.position.y,
+        z: c.position.z,
+        tx: c.target.x,
+        ty: c.target.y,
+        tz: c.target.z,
+        roll: 0,
+        focal: c.focal,
+        sensorId,
+        aperture: 2.8,
+        movement: 'static',
+      }));
+      return {
+        cameras: [...s.cameras, ...items],
+        activeCameraId: items[0].id,
+        selection: { type: 'camera', id: items[0].id },
+      };
+    }),
+
+  setMark: (which) =>
+    set((s) => {
+      const cam = s.cameras.find((c) => c.id === s.activeCameraId);
+      if (!cam) return s;
+      const mark = { x: cam.x, y: cam.y, z: cam.z, tx: cam.tx, ty: cam.ty, tz: cam.tz, focal: cam.focal };
+      const patch = which === 'A' ? { markA: mark } : { markB: mark };
+      return { cameras: s.cameras.map((c) => (c.id === cam.id ? { ...c, ...patch } : c)) };
+    }),
+
+  clearMarks: () =>
+    set((s) => ({
+      motionScrub: 0,
+      cameras: s.cameras.map((c) =>
+        c.id === s.activeCameraId ? { ...c, markA: undefined, markB: undefined } : c,
+      ),
+    })),
+
+  setMotionScrub: (t) => set({ motionScrub: Math.max(0, Math.min(1, t)) }),
+
+  captureShot: (thumbnail) =>
+    set((s) => {
+      const live = s.cameras.find((c) => c.id === s.activeCameraId);
+      if (!live) return s;
+      const cam = effectivePose(live, s.motionScrub);
+      const aspect = aspectRatioOf(s.scene.aspectId);
+      const analysis = analyzeShot(cam, s.actors, aspect);
+      let movement: Movement = cam.movement;
+      let moveNote = '';
+      if (live.markA && live.markB) {
+        const cls = classifyMove(
+          { position: { x: live.markA.x, y: live.markA.y, z: live.markA.z }, target: { x: live.markA.tx, y: live.markA.ty, z: live.markA.tz }, focal: live.markA.focal },
+          { position: { x: live.markB.x, y: live.markB.y, z: live.markB.z }, target: { x: live.markB.tx, y: live.markB.ty, z: live.markB.tz }, focal: live.markB.focal },
+        );
+        movement = cls.movement;
+        moveNote = cls.note;
+      }
       const shot: Shot = {
         id: makeId('shot'),
         code: shotCode(s.setupCounter),
+        title: `Shot ${s.shots.length + 1}`,
         thumbnail,
-        camera: snapCamera(cam),
-        actors: s.actors.map((a) => ({ id: a.id, name: a.name, x: a.x, z: a.z })),
+        camera: { ...snapCamera(cam), movement },
+        cameraId: live.id,
+        actors: s.actors.map((a) => ({ id: a.id, name: a.name, x: a.x, z: a.z, color: a.color })),
         axisAId: s.axisAId ?? undefined,
         axisBId: s.axisBId ?? undefined,
         shotSize: analysis.band.code,
         subjectId: analysis.subject?.id,
         durationSec: 2,
         action: '',
+        dialogue: '',
+        notes: '',
+        moveNote,
+        aspectId: s.scene.aspectId,
       };
       return { shots: [...s.shots, shot], setupCounter: s.setupCounter + 1 };
     }),
@@ -356,7 +567,11 @@ export const useStore = create<ShotblockState>((set, get) => ({
   updateShot: (id, patch) =>
     set((s) => ({ shots: s.shots.map((sh) => (sh.id === id ? { ...sh, ...patch } : sh)) })),
 
-  removeShot: (id) => set((s) => ({ shots: s.shots.filter((sh) => sh.id !== id) })),
+  removeShot: (id) =>
+    set((s) => ({
+      shots: s.shots.filter((sh) => sh.id !== id),
+      selectedShotId: s.selectedShotId === id ? null : s.selectedShotId,
+    })),
 
   moveShot: (id, dir) =>
     set((s) => {
@@ -373,23 +588,112 @@ export const useStore = create<ShotblockState>((set, get) => ({
   setDragging: (v) => set({ isDragging: v }),
   setPlayerOpen: (v) => set({ playerOpen: v }),
   setExportOpen: (v) => set({ exportOpen: v }),
+  setViewMode: (v) => set({ viewMode: v }),
+  setGizmoMode: (v) => set({ gizmoMode: v }),
+  toggleOverlay: (k) => set((s) => ({ overlays: { ...s.overlays, [k]: !s.overlays[k] } })),
+  setBottomTab: (t) => set({ bottomTab: t }),
+  setPreviewLarge: (v) => set({ previewLarge: v }),
+  selectShot: (id) => set({ selectedShotId: id, inspectorTab: id ? 'shot' : 'object' }),
+  setInspectorTab: (t) => set({ inspectorTab: t }),
+
+  buildFromChat: (text) =>
+    set((s) => {
+      const built = buildScene(text);
+      const actors: Actor[] = [];
+      const props: PropItem[] = [];
+      for (const e of built.entities) {
+        if (e.kind === 'character') {
+          actors.push({
+            id: makeId('actor'),
+            name: e.name,
+            color: e.color ?? ACTOR_COLORS[actors.length % ACTOR_COLORS.length],
+            x: e.x,
+            z: e.z,
+            rotY: e.rotY,
+            height: e.height ?? 1.75,
+            pose: e.pose ?? 'standing',
+          });
+        } else {
+          const base = makeProp((e.propType as PropKind) ?? 'cube', props.length + 1, e.x, e.z);
+          props.push({
+            ...base,
+            name: e.name,
+            rotY: e.rotY,
+            w: e.w ?? base.w,
+            d: e.d ?? base.d,
+            h: e.h ?? base.h,
+            color: e.color ?? base.color,
+          });
+        }
+      }
+      if (actors.length >= 2) {
+        actors[0].lookTargetId = actors[1].id;
+        actors[1].lookTargetId = actors[0].id;
+      }
+      return {
+        actors,
+        props,
+        axisAId: actors[0]?.id ?? null,
+        axisBId: actors[1]?.id ?? null,
+        lockedSide: 0 as AxisSide,
+        sideLocked: false,
+        selection: null,
+        scene: {
+          ...s.scene,
+          sceneName: built.sceneName,
+          description: built.description,
+          lightingKey: built.lightingKey,
+        },
+      };
+    }),
+
+  loadSample: () => {
+    const sample = sampleProject();
+    set((s) => ({
+      actors: sample.actors,
+      props: sample.props,
+      cameras: sample.cameras,
+      shots: [],
+      setupCounter: 0,
+      axisAId: sample.actors[0].id,
+      axisBId: sample.actors[1].id,
+      lockedSide: 0 as AxisSide,
+      sideLocked: false,
+      activeCameraId: sample.cameras[0].id,
+      selection: null,
+      motionScrub: 0,
+      scene: {
+        ...s.scene,
+        projectName: 'Kitchen Argument (Sample)',
+        sceneName: sample.sceneName,
+        description: sample.description,
+        lightingKey: sample.lightingKey,
+      },
+    }));
+  },
+
+  newProject: () => {
+    const demo = demoScene();
+    set({
+      ...demo,
+      shots: [],
+      setupCounter: 0,
+      axisAId: demo.actors[0].id,
+      axisBId: demo.actors[1].id,
+      lockedSide: 0 as AxisSide,
+      sideLocked: false,
+      activeCameraId: demo.cameras[0].id,
+      selection: null,
+      motionScrub: 0,
+      scene: defaultScene(),
+    });
+  },
 
   loadProject: (json) => {
     try {
       const p = sanitizeProject(JSON.parse(json) as PersistedProject);
       if (!p) return false;
-      set({
-        actors: p.actors,
-        props: p.props ?? [],
-        cameras: p.cameras,
-        shots: p.shots ?? [],
-        axisAId: p.axisAId ?? null,
-        axisBId: p.axisBId ?? null,
-        setupCounter: p.setupCounter ?? (p.shots?.length || 0),
-        scene: { ...defaultScene(), ...p.scene },
-        activeCameraId: p.activeCameraId ?? p.cameras[0]?.id ?? null,
-        selection: null,
-      });
+      set({ ...projectState(p), selection: null, motionScrub: 0 });
       return true;
     } catch {
       return false;
@@ -405,6 +709,8 @@ export const useStore = create<ShotblockState>((set, get) => ({
       shots: s.shots,
       axisAId: s.axisAId,
       axisBId: s.axisBId,
+      lockedSide: s.lockedSide,
+      sideLocked: s.sideLocked,
       setupCounter: s.setupCounter,
       scene: s.scene,
       activeCameraId: s.activeCameraId,

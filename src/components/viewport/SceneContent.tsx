@@ -1,5 +1,6 @@
 import { useStore } from '../../state/store';
 import { ActorMesh } from './ActorMesh';
+import { PanoramaDome } from './PanoramaDome';
 import { PropMesh } from './PropMesh';
 
 interface Props {
@@ -26,6 +27,8 @@ export function SceneContent({ interactive }: Props) {
         shadow-camera-bottom={-12}
       />
       <directionalLight position={[-5, 4, -6]} intensity={0.35} color="#9fb4d8" />
+
+      <PanoramaDome />
 
       {/* stage floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>

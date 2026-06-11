@@ -11,17 +11,26 @@ import type { SceneMeta } from '../state/store';
 import type { Shot } from './types';
 
 const scene: SceneMeta = {
+  projectName: 'Test',
+  sceneName: 'INT. DINER — NIGHT',
+  aspectId: '16:9',
   description: 'in a dim diner at night',
   lightingKey: 'windowSoft',
   lightingText: '',
   styleKey: 'cinematic35',
   styleText: '',
   targetModel: 'generic',
+  envPanorama: '',
 };
 
 const shot: Shot = {
   id: 's1',
   code: '1A',
+  title: 'Shot 1',
+  dialogue: '',
+  notes: '',
+  moveNote: '',
+  aspectId: '16:9',
   thumbnail: '',
   camera: {
     x: -2,

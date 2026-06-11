@@ -3,6 +3,14 @@
 import type { Movement } from './prompt';
 import type { ShotSizeCode } from './shotSize';
 
+export type ActorPose = 'standing' | 'sitting';
+
+export interface GroundMark {
+  x: number;
+  z: number;
+  rotY: number;
+}
+
 export interface Actor {
   id: string;
   name: string;
@@ -11,11 +19,36 @@ export interface Actor {
   z: number;
   /** facing, radians around Y */
   rotY: number;
-  /** meters */
+  /** meters (standing) */
   height: number;
+  pose: ActorPose;
+  /** eyeline: which entity this character is looking at */
+  lookTargetId?: string;
+  /** blocking path: walk start/end marks */
+  walkA?: GroundMark;
+  walkB?: GroundMark;
 }
 
-export type PropKind = 'box' | 'cylinder';
+export type PropKind =
+  | 'cube'
+  | 'cylinder'
+  | 'table'
+  | 'chair'
+  | 'sofa'
+  | 'bed'
+  | 'counter'
+  | 'sink'
+  | 'desk'
+  | 'shelf'
+  | 'lamp'
+  | 'light'
+  | 'door'
+  | 'window'
+  | 'wall'
+  | 'tree'
+  | 'car'
+  | 'marker'
+  | 'crowd';
 
 export interface PropItem {
   id: string;
@@ -29,6 +62,19 @@ export interface PropItem {
   d: number;
   h: number;
   color: string;
+  /** crowd kind only: array dimensions */
+  rows?: number;
+  cols?: number;
+}
+
+export interface CameraMarkSnap {
+  x: number;
+  y: number;
+  z: number;
+  tx: number;
+  ty: number;
+  tz: number;
+  focal: number;
 }
 
 export interface CameraItem {
@@ -49,6 +95,9 @@ export interface CameraItem {
   /** f-number */
   aperture: number;
   movement: Movement;
+  /** A→B move marks (start / end pose of a camera move) */
+  markA?: CameraMarkSnap;
+  markB?: CameraMarkSnap;
 }
 
 export interface ShotCameraSnap {
@@ -63,6 +112,8 @@ export interface ShotCameraSnap {
   sensorId: string;
   aperture: number;
   movement: Movement;
+  markA?: CameraMarkSnap;
+  markB?: CameraMarkSnap;
 }
 
 export interface ShotActorSnap {
@@ -70,15 +121,20 @@ export interface ShotActorSnap {
   name: string;
   x: number;
   z: number;
+  /** marker color at capture, for prompt position references */
+  color?: string;
 }
 
 export interface Shot {
   id: string;
   /** setup code, e.g. "1A" */
   code: string;
+  title: string;
   /** JPEG data URL captured from the camera preview */
   thumbnail: string;
   camera: ShotCameraSnap;
+  /** source camera id, for recapture */
+  cameraId?: string;
   actors: ShotActorSnap[];
   axisAId?: string;
   axisBId?: string;
@@ -88,6 +144,12 @@ export interface Shot {
   durationSec: number;
   /** editable action/description line */
   action: string;
+  dialogue: string;
+  notes: string;
+  /** auto-classified move note, e.g. "Push in 1.5m" */
+  moveNote: string;
+  /** delivery aspect at capture, e.g. "16:9" */
+  aspectId: string;
 }
 
 export type Selection =
@@ -95,3 +157,16 @@ export type Selection =
   | { type: 'prop'; id: string }
   | { type: 'camera'; id: string }
   | null;
+
+export type ViewMode = '3d' | 'top';
+export type GizmoMode = 'move' | 'rotate';
+export type BottomTab = 'shots' | 'board' | 'animatic' | 'chat';
+
+export interface OverlayFlags {
+  thirds: boolean;
+  safe: boolean;
+  axis: boolean;
+  eyelines: boolean;
+  paths: boolean;
+  labels: boolean;
+}

@@ -1,71 +1,240 @@
-import { LIGHTING_PRESETS, STYLE_PRESETS, TARGET_MODELS, type TargetModel } from '../../lib/prompt';
+import { useEffect, useRef, useState } from 'react';
+import {
+  downloadText,
+  openPrintableSheet,
+  promptBundleMarkdown,
+  shotListJSON,
+  storyboardSheetHTML,
+} from '../../lib/exporters';
+import { ASPECT_PRESETS } from '../../lib/lens';
+import { fileToPanoramaDataUrl } from '../../lib/panorama';
 import { useStore } from '../../state/store';
+import { captureAllCameras } from '../preview/captureAll';
+import type { OverlayFlags } from '../../lib/types';
+
+const OVERLAY_KEYS: Array<{ key: keyof OverlayFlags; label: string }> = [
+  { key: 'thirds', label: 'thirds' },
+  { key: 'safe', label: 'safe' },
+  { key: 'axis', label: '180°' },
+  { key: 'eyelines', label: 'eyelines' },
+  { key: 'paths', label: 'paths' },
+  { key: 'labels', label: 'labels' },
+];
+
+function Menu({
+  label,
+  items,
+}: {
+  label: string;
+  items: Array<{ label: string; onClick: () => void; disabled?: boolean }>;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener('mousedown', close);
+    return () => window.removeEventListener('mousedown', close);
+  }, [open]);
+
+  return (
+    <div className="menu" ref={ref}>
+      <button className="btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {label} ▾
+      </button>
+      {open && (
+        <div className="menu-pop" role="menu">
+          {items.map((it) => (
+            <button
+              key={it.label}
+              role="menuitem"
+              disabled={it.disabled}
+              onClick={() => {
+                setOpen(false);
+                it.onClick();
+              }}
+            >
+              {it.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function TopBar() {
   const scene = useStore((s) => s.scene);
   const setScene = useStore((s) => s.setScene);
+  const shots = useStore((s) => s.shots);
+  const viewMode = useStore((s) => s.viewMode);
+  const setViewMode = useStore((s) => s.setViewMode);
+  const gizmoMode = useStore((s) => s.gizmoMode);
+  const setGizmoMode = useStore((s) => s.setGizmoMode);
+  const overlays = useStore((s) => s.overlays);
+  const toggleOverlay = useStore((s) => s.toggleOverlay);
   const setPlayerOpen = useStore((s) => s.setPlayerOpen);
   const setExportOpen = useStore((s) => s.setExportOpen);
-  const shotCount = useStore((s) => s.shots.length);
+  const newProject = useStore((s) => s.newProject);
+  const loadSample = useStore((s) => s.loadSample);
+  const serialize = useStore((s) => s.serialize);
+  const loadProject = useStore((s) => s.loadProject);
+  const cameraCount = useStore((s) => s.cameras.length);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const panoRef = useRef<HTMLInputElement>(null);
+  const [capturingAll, setCapturingAll] = useState(false);
+
+  const handleCaptureAll = async () => {
+    if (capturingAll) return;
+    setCapturingAll(true);
+    try {
+      await captureAllCameras();
+    } finally {
+      setCapturingAll(false);
+    }
+  };
 
   return (
     <header className="topbar">
       <div className="brand">
         <span className="brand-name">SHOTBLOCK</span>
-        <span className="brand-tag">3D shot planning for AI filmmakers</span>
       </div>
 
-      <span className="topbar-label">Scene</span>
+      <Menu
+        label="File"
+        items={[
+          { label: 'New Project', onClick: newProject },
+          { label: 'Load Sample Project', onClick: loadSample },
+          {
+            label: 'Export Project JSON',
+            onClick: () =>
+              downloadText(
+                `${scene.projectName.replace(/[^\w-]+/g, '_') || 'shotblock'}.json`,
+                serialize(),
+                'application/json',
+              ),
+          },
+          { label: 'Import Project JSON…', onClick: () => fileRef.current?.click() },
+          { label: 'Set 720° panorama…', onClick: () => panoRef.current?.click() },
+          {
+            label: 'Clear panorama',
+            disabled: !scene.envPanorama,
+            onClick: () => setScene({ envPanorama: '' }),
+          },
+        ]}
+      />
+      <Menu
+        label="Export"
+        items={[
+          { label: 'AI prompts…', onClick: () => setExportOpen(true) },
+          {
+            label: capturingAll ? 'Capturing…' : 'Capture all cameras → board',
+            disabled: capturingAll || cameraCount === 0,
+            onClick: handleCaptureAll,
+          },
+          {
+            label: 'Printable storyboard sheet',
+            disabled: shots.length === 0,
+            onClick: () =>
+              openPrintableSheet(storyboardSheetHTML(shots, scene, scene.targetModel)),
+          },
+          {
+            label: 'Prompts .md',
+            disabled: shots.length === 0,
+            onClick: () =>
+              downloadText(
+                `shotblock-prompts-${scene.targetModel}.md`,
+                promptBundleMarkdown(shots, scene, scene.targetModel),
+                'text/markdown',
+              ),
+          },
+          {
+            label: 'Shot list JSON (agents)',
+            disabled: shots.length === 0,
+            onClick: () =>
+              downloadText(
+                'shotblock-shotlist.json',
+                shotListJSON(shots, scene, scene.targetModel),
+                'application/json',
+              ),
+          },
+        ]}
+      />
       <input
-        className="scene-desc"
-        value={scene.description}
-        onChange={(e) => setScene({ description: e.target.value })}
-        placeholder="setting / environment — feeds every prompt"
-        aria-label="Scene description"
+        ref={fileRef}
+        type="file"
+        accept="application/json"
+        hidden
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          if (file) loadProject(await file.text());
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={panoRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file) return;
+          try {
+            setScene({ envPanorama: await fileToPanoramaDataUrl(file) });
+          } catch {
+            // unreadable image — leave the scene untouched
+          }
+        }}
       />
 
-      <span className="topbar-label adv">Light</span>
+      <div className="seg" role="group" aria-label="View mode">
+        <button className={viewMode === '3d' ? 'active' : ''} onClick={() => setViewMode('3d')}>
+          3D
+        </button>
+        <button className={viewMode === 'top' ? 'active' : ''} onClick={() => setViewMode('top')}>
+          Top
+        </button>
+      </div>
+      <div className="seg" role="group" aria-label="Gizmo mode">
+        <button className={gizmoMode === 'move' ? 'active' : ''} onClick={() => setGizmoMode('move')}>
+          Move
+        </button>
+        <button className={gizmoMode === 'rotate' ? 'active' : ''} onClick={() => setGizmoMode('rotate')}>
+          Rotate
+        </button>
+      </div>
+
       <select
-        className="adv"
-        value={scene.lightingKey}
-        onChange={(e) => setScene({ lightingKey: e.target.value })}
-        aria-label="Lighting preset"
+        value={scene.aspectId}
+        onChange={(e) => setScene({ aspectId: e.target.value })}
+        aria-label="Delivery aspect ratio"
+        title="Delivery aspect ratio"
       >
-        {Object.keys(LIGHTING_PRESETS).map((k) => (
-          <option key={k} value={k}>
-            {k}
+        {ASPECT_PRESETS.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.id}
           </option>
         ))}
       </select>
 
-      <span className="topbar-label adv">Style</span>
-      <select
-        className="adv"
-        value={scene.styleKey}
-        onChange={(e) => setScene({ styleKey: e.target.value })}
-        aria-label="Style preset"
-      >
-        {Object.keys(STYLE_PRESETS).map((k) => (
-          <option key={k} value={k}>
-            {k}
-          </option>
+      <div className="overlay-chips adv">
+        {OVERLAY_KEYS.map(({ key, label }) => (
+          <button
+            key={key}
+            className={`chip ${overlays[key] ? 'active' : ''}`}
+            onClick={() => toggleOverlay(key)}
+          >
+            {label}
+          </button>
         ))}
-      </select>
+      </div>
 
-      <span className="topbar-label">Target</span>
-      <select
-        value={scene.targetModel}
-        onChange={(e) => setScene({ targetModel: e.target.value as TargetModel })}
-        aria-label="Target AI model"
-      >
-        {TARGET_MODELS.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.name}
-          </option>
-        ))}
-      </select>
-
-      <button className="btn" onClick={() => setPlayerOpen(true)} disabled={shotCount === 0}>
+      <span className="spacer" />
+      <button className="btn" onClick={() => setPlayerOpen(true)} disabled={shots.length === 0}>
         ▶ Animatic
       </button>
       <button className="btn btn-accent" onClick={() => setExportOpen(true)}>

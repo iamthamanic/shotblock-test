@@ -4,11 +4,12 @@
  */
 
 import { analyzeShot } from './camera';
+import { colorName } from './color';
 import { toTimecode } from './ids';
 import { getSensor } from './lens';
 import { buildPrompt, LIGHTING_PRESETS, STYLE_PRESETS, type PromptInput, type TargetModel } from './prompt';
 import type { SceneMeta } from '../state/store';
-import type { Actor, Shot } from './types';
+import type { Actor, Shot, ShotActorSnap } from './types';
 
 export function resolveLighting(scene: SceneMeta): string {
   return scene.lightingText.trim() || LIGHTING_PRESETS[scene.lightingKey] || '';
@@ -18,14 +19,21 @@ export function resolveStyle(scene: SceneMeta): string {
   return scene.styleText.trim() || STYLE_PRESETS[scene.styleKey] || '';
 }
 
+/** "Maya (in amber)" — color tags make video models match blocking
+ *  (libtv parity: 色块站位标记). */
+export function nameWithColor(a: ShotActorSnap): string {
+  const c = a.color ? colorName(a.color) : '';
+  return c ? `${a.name} (in ${c})` : a.name;
+}
+
 /** Subject clause assembled from the shot's actor snapshot + action line. */
 export function subjectClause(shot: Shot): string {
-  const names = shot.actors.map((a) => a.name).join(' and ');
+  const names = shot.actors.map(nameWithColor).join(' and ');
   const base = shot.action.trim();
   if (base) return base;
   if (shot.subjectId) {
     const subject = shot.actors.find((a) => a.id === shot.subjectId);
-    if (subject) return `${subject.name} holds the moment`;
+    if (subject) return `${nameWithColor(subject)} holds the moment`;
   }
   return names ? `${names} in the scene` : 'the scene';
 }
@@ -35,11 +43,12 @@ export function promptInputForShot(shot: Shot, scene: SceneMeta): PromptInput {
   const snapActors: Actor[] = shot.actors.map((a) => ({
     id: a.id,
     name: a.name,
-    color: '',
+    color: a.color ?? '',
     x: a.x,
     z: a.z,
     rotY: 0,
     height: 1.75,
+    pose: 'standing' as const,
   }));
   const analysis = analyzeShot(shot.camera, snapActors);
   return {
@@ -53,6 +62,13 @@ export function promptInputForShot(shot: Shot, scene: SceneMeta): PromptInput {
     lighting: resolveLighting(scene),
     style: resolveStyle(scene),
   };
+}
+
+/** Append spoken dialogue to a built prompt (Veo/Sora respond to quotes). */
+export function withDialogue(prompt: string, dialogue: string): string {
+  const d = dialogue.trim();
+  if (!d) return prompt;
+  return `${prompt}\nDialogue: "${d.replace(/^"|"$/g, '')}"`;
 }
 
 export function promptForShot(shot: Shot, scene: SceneMeta, model: TargetModel) {
@@ -83,6 +99,71 @@ export function promptBundleMarkdown(
     lines.push('');
   });
   return lines.join('\n');
+}
+
+/**
+ * Agent-friendly structured export (libtv parity: Creator + Agent 双入口,
+ * but as an open format): the whole shot plan as machine-readable JSON —
+ * camera geometry, lens, blocking, timing and the ready-built prompt —
+ * for external pipelines to consume.
+ */
+export function shotListJSON(
+  shots: readonly Shot[],
+  scene: SceneMeta,
+  model: TargetModel,
+): string {
+  let runningSec = 0;
+  const entries = shots.map((shot) => {
+    const { prompt, negativePrompt } = promptForShot(shot, scene, model);
+    const sensor = getSensor(shot.camera.sensorId);
+    const timecodeIn = toTimecode(runningSec);
+    runningSec += shot.durationSec;
+    return {
+      code: shot.code,
+      title: shot.title,
+      shotSize: shot.shotSize,
+      durationSec: shot.durationSec,
+      timecodeIn,
+      aspect: shot.aspectId,
+      camera: {
+        position: { x: shot.camera.x, y: shot.camera.y, z: shot.camera.z },
+        target: { x: shot.camera.tx, y: shot.camera.ty, z: shot.camera.tz },
+        focalMm: shot.camera.focal,
+        sensor: sensor.name,
+        aperture: shot.camera.aperture,
+        movement: shot.camera.movement,
+        moveNote: shot.moveNote,
+        marks: shot.camera.markA && shot.camera.markB ? { a: shot.camera.markA, b: shot.camera.markB } : undefined,
+      },
+      blocking: shot.actors.map((a) => ({
+        name: a.name,
+        x: a.x,
+        z: a.z,
+        marker: a.color ? colorName(a.color) : undefined,
+      })),
+      action: shot.action,
+      dialogue: shot.dialogue,
+      notes: shot.notes,
+      prompt,
+      negativePrompt: negativePrompt || undefined,
+    };
+  });
+  return JSON.stringify(
+    {
+      tool: 'shotblock',
+      version: 1,
+      project: scene.projectName,
+      scene: scene.sceneName,
+      setting: scene.description,
+      lighting: resolveLighting(scene),
+      style: resolveStyle(scene),
+      targetModel: model,
+      totalSec: runningSec,
+      shots: entries,
+    },
+    null,
+    2,
+  );
 }
 
 function esc(s: string): string {
@@ -165,6 +246,15 @@ export function storyboardSheetHTML(
   <script>window.addEventListener('load', () => setTimeout(() => window.print(), 400));</script>
 </body>
 </html>`;
+}
+
+/** Download a captured frame (data URL) as a file. */
+export function downloadDataUrl(filename: string, dataUrl: string): void {
+  if (!dataUrl.startsWith('data:image/')) return;
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = filename;
+  a.click();
 }
 
 export function downloadText(filename: string, text: string, mime = 'text/plain'): void {

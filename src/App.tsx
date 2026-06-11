@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { AnimaticPlayer } from './components/board/AnimaticPlayer';
-import { StoryboardStrip } from './components/board/StoryboardStrip';
+import { BottomTabs } from './components/board/BottomTabs';
 import { ExportDialog } from './components/export/ExportDialog';
 import { Inspector } from './components/inspector/Inspector';
+import { LeftPanel } from './components/outliner/LeftPanel';
 import { CameraPreview } from './components/preview/CameraPreview';
-import { ToolRail } from './components/toolbar/ToolRail';
 import { TopBar } from './components/topbar/TopBar';
 import { Viewport } from './components/viewport/Viewport';
 import { useStore } from './state/store';
@@ -18,20 +18,19 @@ export default function App() {
     <div className="app">
       <TopBar />
       <div className="app-mid">
-        <ToolRail />
+        <LeftPanel />
         <Viewport />
         <aside className="side">
           <CameraPreview />
           <Inspector />
         </aside>
       </div>
-      <StoryboardStrip />
+      <BottomTabs />
       {playerOpen && <AnimaticPlayer />}
       {exportOpen && <ExportDialog />}
       {!noteDismissed && (
         <div className="mobile-note">
-          Shotblock is built for desktop screens — the camera preview and inspector are hidden at
-          this width.{' '}
+          Shotblock is built for desktop screens — panels are hidden at this width.{' '}
           <button className="btn" onClick={() => setNoteDismissed(true)}>
             Got it
           </button>

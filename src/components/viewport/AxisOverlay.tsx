@@ -5,23 +5,24 @@ import { useStore } from '../../state/store';
 
 /**
  * Axis-of-action visualization: dashed line through the two axis subjects,
- * plus a translucent ground tint on the ESTABLISHED side (from the most
- * recent shot covering this pair) so a working side is always visible.
+ * plus a translucent ground tint on the WORKING side — the locked side if
+ * set, otherwise the side established by the most recent covering shot.
  */
 export function AxisOverlay() {
   const actors = useStore((s) => s.actors);
   const shots = useStore((s) => s.shots);
   const axisAId = useStore((s) => s.axisAId);
   const axisBId = useStore((s) => s.axisBId);
+  const lockedSide = useStore((s) => s.lockedSide);
+  const enabled = useStore((s) => s.overlays.axis);
 
   const a = actors.find((x) => x.id === axisAId);
   const b = actors.find((x) => x.id === axisBId);
 
   const establishedSide = useMemo(() => {
+    if (lockedSide !== 0) return lockedSide;
     if (!a || !b) return 0;
-    const last = [...shots]
-      .reverse()
-      .find((s) => s.axisAId === axisAId && s.axisBId === axisBId);
+    const last = [...shots].reverse().find((s) => s.axisAId === axisAId && s.axisBId === axisBId);
     if (!last) return 0;
     const sa = last.actors.find((x) => x.id === axisAId);
     const sb = last.actors.find((x) => x.id === axisBId);
@@ -31,9 +32,9 @@ export function AxisOverlay() {
       { x: sb.x, z: sb.z },
       { x: last.camera.x, z: last.camera.z },
     );
-  }, [a, b, shots, axisAId, axisBId]);
+  }, [lockedSide, a, b, shots, axisAId, axisBId]);
 
-  if (!a || !b) return null;
+  if (!enabled || !a || !b) return null;
 
   const dx = b.x - a.x;
   const dz = b.z - a.z;
@@ -45,9 +46,8 @@ export function AxisOverlay() {
   const p1: [number, number, number] = [a.x - ux * EXT, 0.02, a.z - uz * EXT];
   const p2: [number, number, number] = [b.x + ux * EXT, 0.02, b.z + uz * EXT];
 
-  // ground normal toward side +1 is (uz, -ux) (matches sideOfAxis sign math)
   const HALF_W = 5;
-  const rotY = Math.atan2(-uz, ux); // align plane local X with the axis direction
+  const rotY = Math.atan2(-uz, ux);
 
   return (
     <group>

@@ -75,7 +75,7 @@ button:focus-visible {
 
 .app-mid {
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr) 372px;
+  grid-template-columns: auto minmax(0, 1fr) 372px;
   min-height: 0;
 }
 

@@ -1,16 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { downloadBlob, recordAnimaticWebm } from '../../lib/animaticExport';
 import { toTimecode } from '../../lib/ids';
 import { useStore } from '../../state/store';
 
-/** Full-screen animatic: plays captured panels at their assigned durations. */
-export function AnimaticPlayer() {
+/** Animatic player: full-screen modal, or embedded in the bottom panel. */
+export function AnimaticPlayer({ embedded = false }: { embedded?: boolean }) {
   const shots = useStore((s) => s.shots);
   const setPlayerOpen = useStore((s) => s.setPlayerOpen);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [elapsedInShot, setElapsedInShot] = useState(0);
+  const [exporting, setExporting] = useState<string | null>(null);
   const raf = useRef(0);
   const last = useRef(0);
+
+  const handleExport = useCallback(async () => {
+    setExporting('0%');
+    try {
+      const blob = await recordAnimaticWebm(useStore.getState().shots, {
+        onProgress: (done, total) => setExporting(`${Math.round((done / total) * 100)}%`),
+      });
+      downloadBlob('shotblock-animatic.webm', blob);
+    } catch {
+      // recorder unsupported or no captured shots — button simply resets
+    } finally {
+      setExporting(null);
+    }
+  }, []);
 
   // shots can shrink while the player is open — clamp at render time
   const safeIndex = Math.min(index, shots.length - 1);
@@ -70,7 +86,12 @@ export function AnimaticPlayer() {
   const totalSec = shots.reduce((acc, s) => acc + s.durationSec, 0);
 
   return (
-    <div className="player" role="dialog" aria-modal="true" aria-label="Animatic player">
+    <div
+      className={`player ${embedded ? 'player-embedded' : ''}`}
+      role={embedded ? 'region' : 'dialog'}
+      aria-modal={embedded ? undefined : 'true'}
+      aria-label="Animatic player"
+    >
       <div className="player-stage">
         <img
           key={`${shot.id}-${safeIndex}`}
@@ -107,9 +128,19 @@ export function AnimaticPlayer() {
         <span className="player-tc">
           {toTimecode(elapsedTotal)} / {toTimecode(totalSec)}
         </span>
-        <button className="btn" onClick={() => setPlayerOpen(false)}>
-          ✕ Close
+        <button
+          className="btn"
+          disabled={exporting !== null}
+          title="Record the animatic to a WebM video (plays back in real time while recording)"
+          onClick={handleExport}
+        >
+          {exporting ? `⏺ ${exporting}` : '⬇ .webm'}
         </button>
+        {!embedded && (
+          <button className="btn" onClick={() => setPlayerOpen(false)}>
+            ✕ Close
+          </button>
+        )}
       </div>
       <div className="player-progress">
         {shots.map((s, i) => (

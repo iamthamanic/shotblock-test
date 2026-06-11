@@ -11,6 +11,11 @@ function shot(camX: number, camZ: number, over: Partial<Shot> = {}): Shot {
   return {
     id: `s${n}`,
     code: `1${String.fromCharCode(64 + n)}`,
+    title: '',
+    dialogue: '',
+    notes: '',
+    moveNote: '',
+    aspectId: '16:9',
     thumbnail: '',
     camera: {
       x: camX,
@@ -92,8 +97,8 @@ describe('analyzeBoard — 30° rule', () => {
 
 describe('liveLineStatus — HUD pre-capture check', () => {
   const actors: Actor[] = [
-    { ...A, color: '', rotY: 0, height: 1.75 },
-    { ...B, color: '', rotY: 0, height: 1.75 },
+    { ...A, color: '', rotY: 0, height: 1.75, pose: 'standing' },
+    { ...B, color: '', rotY: 0, height: 1.75, pose: 'standing' },
   ];
 
   test('no axis configured -> none', () => {
