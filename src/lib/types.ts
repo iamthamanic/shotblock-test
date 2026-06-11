@@ -56,7 +56,7 @@ export interface Actor {
   pose: ActorPose;
   /** joint overrides on top of the pose preset (degrees, see PoseRig) */
   rig?: Partial<PoseRig>;
-  /** hidden from viewport render (outliner eye toggle); analysis unaffected */
+  /** hidden from viewport render, framing analysis and capture snapshots */
   hidden?: boolean;
   /** eyeline: which entity this character is looking at */
   lookTargetId?: string;

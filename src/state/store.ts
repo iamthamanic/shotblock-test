@@ -200,8 +200,10 @@ function sanitizeProject(p: PersistedProject): PersistedProject | null {
       focal: Math.min(Math.max(finite(c.focal, 35), 4), 1200),
       aperture: Math.min(Math.max(finite(c.aperture, 2.8), 0.7), 32),
     })),
-    shots: (Array.isArray(p.shots) ? p.shots : []).map((sh) => ({
+    shots: (Array.isArray(p.shots) ? p.shots : []).map((sh, i) => ({
       ...sh,
+      // codes feed zip entry paths — never trust them from project JSON
+      code: typeof sh.code === 'string' && /^[A-Za-z0-9]{1,8}$/.test(sh.code) ? sh.code : shotCode(i),
       title: sh.title ?? '',
       dialogue: sh.dialogue ?? '',
       notes: sh.notes ?? '',
@@ -559,7 +561,10 @@ export const useStore = create<ShotblockState>((set, get) => ({
       if (!live) return s;
       const cam = effectivePose(live, s.motionScrub);
       const aspect = aspectRatioOf(s.scene.aspectId);
-      const analysis = analyzeShot(cam, s.actors, aspect);
+      // hidden actors are not rendered, so they must not drive framing
+      // analysis or end up in the snapshot that feeds prompts
+      const visibleActors = s.actors.filter((a) => !a.hidden);
+      const analysis = analyzeShot(cam, visibleActors, aspect);
       let movement: Movement = cam.movement;
       let moveNote = '';
       if (live.markA && live.markB) {
@@ -577,7 +582,7 @@ export const useStore = create<ShotblockState>((set, get) => ({
         thumbnail,
         camera: { ...snapCamera(cam), movement },
         cameraId: live.id,
-        actors: s.actors.map((a) => ({ id: a.id, name: a.name, x: a.x, z: a.z, color: a.color, pose: a.pose })),
+        actors: visibleActors.map((a) => ({ id: a.id, name: a.name, x: a.x, z: a.z, color: a.color, pose: a.pose })),
         axisAId: s.axisAId ?? undefined,
         axisBId: s.axisBId ?? undefined,
         shotSize: analysis.band.code,

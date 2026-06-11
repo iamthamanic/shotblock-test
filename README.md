@@ -7,12 +7,21 @@ Kling, Luma and Sora. Free, no signup, runs entirely in your browser.
 
 **Live:** https://shanghaicellcenter.github.io/shotblock/
 
+> 界面为简体中文；提示词与导出内容保持英文以适配视频生成模型。
+> The UI ships in Simplified Chinese; prompts and exports stay English for the video models.
+
 ## Features
 
 ### Stage & blocking
 - **Actor blocking** — drag actors and props on the ground plane (Move/Rotate gizmo
-  modes), standing/sitting poses, eyelines, A→B walk paths, and the axis of action
-  between any two subjects.
+  modes), eyelines, A→B walk paths, and the axis of action between any two subjects.
+- **Joint-level pose editing** — a 15-DOF articulated mannequin per character: 9
+  one-click pose presets (stand / sit / walk / run / point / fight / crouch / fallen /
+  talk) plus per-joint sliders (head, torso, shoulders, elbows, hips, knees, full-body
+  recline). Pose descriptors flow into prompts ("Maya (in red, seated)").
+- **GLB model import** — drop in your own .glb characters/sets; assets persist in a
+  local IndexedDB library ("my models") and degrade gracefully when missing. CC0
+  sources (poly.pizza, Kenney, Quaternius) linked in-app.
 - **Set library** — tables, chairs, sofas, beds, counters, walls, doors, windows,
   practical lamps and lights (real point lights), trees, cars, ground markers.
 - **Crowd arrays** — one-click N×M background crowds for group scenes, with
@@ -33,6 +42,11 @@ Kling, Luma and Sora. Free, no signup, runs entirely in your browser.
   CU ×2) placed on the working side of the line.
 - **Camera moves** — set A/B marks, scrub the move in the preview, auto-classified
   move notes ("Push in 1.5m") on capture.
+- **Key-light presets** — 9 classic camera-relative key positions (Rembrandt L/R,
+  split, rim, butterfly, underlight…), previewed with a real light in the viewport
+  and written into every prompt as lighting language.
+- **DCC hotkeys** — V move / R rotate / Delete / Escape; outliner rename
+  (double-click) and per-entity visibility toggles.
 
 ### Continuity
 - **180° rule warnings** — live HUD status before you capture, storyboard-level flags
@@ -53,7 +67,11 @@ Kling, Luma and Sora. Free, no signup, runs entirely in your browser.
   per-model variants: Veo 3, Runway Gen-4 (motion-only), Kling 2.x (with negative
   prompt), Luma Ray2, Sora 2 (labeled blocks).
 - **Agent-friendly shot list JSON** — the whole plan (camera geometry, lens,
-  blocking, timing, prompts) as machine-readable JSON for external pipelines.
+  blocking, timing, poses, prompts) as machine-readable JSON for external pipelines.
+- **Consistency reference pack** — one zip with per-character turnarounds
+  (front/side/back renders), every shot frame, per-shot prompts and the shot-list
+  JSON: feed it to your video model so identities and staging stay locked across
+  camera changes.
 
 ## Stack
 
@@ -64,7 +82,7 @@ Vite · React 19 · TypeScript · three.js / react-three-fiber / drei · zustand
 ```bash
 pnpm install
 pnpm dev        # http://localhost:5173
-pnpm test       # 146 unit tests (lens math, shot grammar, continuity, prompts, parity)
+pnpm test       # 169 unit tests (lens math, shot grammar, continuity, prompts, poses, parity)
 pnpm lint
 pnpm build
 ```

@@ -98,6 +98,14 @@ describe('forward kinematics heights', () => {
     expect(crouch).toBeLessThan(headHeightY({ pose: 'standing', height: H }));
     expect(crouch).toBeGreaterThan(0.5);
   });
+
+  it('mixed recline + forward lean composes like the mesh (sit-up from fallen)', () => {
+    // fallen (bodyPitch 86, headPitch -8) + torso crunch 60°: effective torso
+    // tilt is 86−60=26°, head 26−(−8)=34° → head ≈ 0.29 + 0.47 + 0.19 ≈ 0.95m
+    const y = headHeightY({ pose: 'fallen', rig: { torsoPitch: 60 }, height: H });
+    expect(y).toBeGreaterThan(0.85);
+    expect(y).toBeLessThan(1.05);
+  });
 });
 
 describe('pose descriptors in prompts', () => {

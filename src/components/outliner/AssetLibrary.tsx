@@ -90,7 +90,9 @@ export function AssetLibrary() {
             className="icon-btn"
             title="从资产库删除"
             onClick={() => {
-              void deleteAsset(a.id).then(refresh);
+              void deleteAsset(a.id)
+                .then(refresh)
+                .catch((e) => setError(e instanceof Error ? e.message : '删除失败'));
             }}
           >
             ✕

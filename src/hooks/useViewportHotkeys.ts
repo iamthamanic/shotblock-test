@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isCaptureBusy } from '../components/preview/captureBusy';
 import { useStore } from '../state/store';
 
 /**
@@ -14,6 +15,10 @@ export function useViewportHotkeys() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // modals own the keyboard (player/export), and capture loops must not
+      // race a Backspace-delete of the entity they are rendering
+      const { playerOpen, exportOpen } = useStore.getState();
+      if (playerOpen || exportOpen || isCaptureBusy()) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       switch (e.key) {

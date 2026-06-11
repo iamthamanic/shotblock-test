@@ -629,3 +629,18 @@
 .asset-sources a:hover {
   text-decoration: underline;
 }
+
+/* ---- capture busy overlay ---- */
+.busy-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 11, 16, 0.55);
+  color: var(--ink, #e8e4d8);
+  font: 500 14px 'IBM Plex Mono', monospace;
+  letter-spacing: 0.05em;
+  cursor: progress;
+}

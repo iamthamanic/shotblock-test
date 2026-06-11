@@ -6,6 +6,7 @@
  */
 
 import { useStore } from '../../state/store';
+import { beginCapture } from './captureBusy';
 import { capturePreviewJpeg } from './previewGl';
 
 const RENDER_SETTLE_MS = 350;
@@ -25,20 +26,25 @@ export async function captureAllCameras(
   let captured = 0;
   let skipped = 0;
 
-  for (const [i, cam] of cameras.entries()) {
-    useStore.getState().setActiveCamera(cam.id);
-    await sleep(RENDER_SETTLE_MS);
-    const dataUrl = capturePreviewJpeg(JPEG_QUALITY);
-    if (!dataUrl) {
-      skipped += 1;
-      continue;
+  const endCapture = beginCapture();
+  try {
+    for (const [i, cam] of cameras.entries()) {
+      useStore.getState().setActiveCamera(cam.id);
+      await sleep(RENDER_SETTLE_MS);
+      const dataUrl = capturePreviewJpeg(JPEG_QUALITY);
+      if (!dataUrl) {
+        skipped += 1;
+        continue;
+      }
+      useStore.getState().captureShot(dataUrl);
+      captured += 1;
+      onProgress?.(i + 1, cameras.length);
     }
-    useStore.getState().captureShot(dataUrl);
-    captured += 1;
-    onProgress?.(i + 1, cameras.length);
-  }
 
-  if (activeCameraId) useStore.getState().setActiveCamera(activeCameraId);
-  useStore.getState().setBottomTab('shots');
-  return { captured, skipped };
+    if (activeCameraId) useStore.getState().setActiveCamera(activeCameraId);
+    useStore.getState().setBottomTab('shots');
+    return { captured, skipped };
+  } finally {
+    endCapture();
+  }
 }

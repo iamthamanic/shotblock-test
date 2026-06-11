@@ -5,9 +5,13 @@
  * degrades to the placeholder box in the viewport.
  */
 
-import { Box3, Group, Vector3 } from 'three';
+import { Box3, Group, LoadingManager, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { makeId } from './ids';
+
+/** 1×1 transparent png — stand-in for any non-embedded GLB resource. */
+const SAFE_PIXEL =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 const DB_NAME = 'shotblock-assets';
 const STORE = 'models';
@@ -50,9 +54,19 @@ async function withStore<T>(
   const db = await openDb();
   try {
     return await new Promise<T>((resolve, reject) => {
-      const req = run(db.transaction(STORE, mode).objectStore(STORE));
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error ?? new Error('asset store error'));
+      const tx = db.transaction(STORE, mode);
+      const req = run(tx.objectStore(STORE));
+      const fail = () => reject(tx.error ?? req.error ?? new Error('asset store error'));
+      if (mode === 'readwrite') {
+        // a put can "succeed" and the transaction still abort at commit
+        // (quota) — only report success once the transaction completes
+        tx.oncomplete = () => resolve(req.result);
+        tx.onabort = fail;
+        tx.onerror = fail;
+      } else {
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = fail;
+      }
     });
   } finally {
     db.close();
@@ -78,7 +92,13 @@ export function isGlb(bytes: ArrayBuffer): boolean {
 
 function parseGlb(bytes: ArrayBuffer): Promise<LoadedModel> {
   return new Promise((resolve, reject) => {
-    new GLTFLoader().parse(
+    // a poisoned GLB can reference external URIs (tracking beacons) — only
+    // embedded data:/blob: resources may resolve; anything else gets a pixel
+    const manager = new LoadingManager();
+    manager.setURLModifier((url) =>
+      url.startsWith('data:') || url.startsWith('blob:') ? url : SAFE_PIXEL,
+    );
+    new GLTFLoader(manager).parse(
       bytes,
       '',
       (gltf) => {
@@ -98,7 +118,11 @@ export function loadModel(id: string): Promise<LoadedModel | null> {
   if (!entry) {
     entry = withStore<AssetRecord | undefined>('readonly', (s) => s.get(id) as IDBRequest<AssetRecord | undefined>)
       .then((rec) => (rec ? parseGlb(rec.bytes) : null))
-      .catch(() => null);
+      .catch(() => {
+        // transient IndexedDB failure — drop the entry so a later render retries
+        modelCache.delete(id);
+        return null;
+      });
     modelCache.set(id, entry);
   }
   return entry;

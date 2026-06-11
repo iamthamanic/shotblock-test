@@ -10,9 +10,9 @@ export function Eyelines() {
 
   return (
     <group>
-      {actors.map((a) => {
+      {actors.filter((a) => !a.hidden).map((a) => {
         const fromY = headHeightY(a);
-        const target = actors.find((t) => t.id === a.lookTargetId);
+        const target = actors.find((t) => t.id === a.lookTargetId && !t.hidden);
         const to: [number, number, number] = target
           ? [target.x, headHeightY(target), target.z]
           : [a.x - Math.sin(a.rotY) * 2.6, fromY, a.z - Math.cos(a.rotY) * 2.6];

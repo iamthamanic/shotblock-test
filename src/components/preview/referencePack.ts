@@ -10,6 +10,7 @@ import { downloadBlob } from '../../lib/animaticExport';
 import { promptBundleMarkdown, shotListJSON } from '../../lib/exporters';
 import { headHeightY } from '../../lib/pose';
 import { useStore } from '../../state/store';
+import { beginCapture } from './captureBusy';
 import { capturePreviewJpeg } from './previewGl';
 
 const RENDER_SETTLE_MS = 350;
@@ -18,14 +19,25 @@ const TURNAROUND_FOCAL_MM = 35;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Zip-safe file stem: keeps unicode letters (中文名), strips path chars. */
 const slug = (name: string) =>
   name
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '') || 'character';
+    .replace(/[^\p{L}\p{N}]+/gu, '_')
+    .replace(/^_+|_+$/g, '');
+
+/** Unique per-character stems so same-named actors never overwrite each other. */
+function uniqueStem(name: string, used: Map<string, number>): string {
+  const base = slug(name) || 'character';
+  const n = (used.get(base) ?? 0) + 1;
+  used.set(base, n);
+  return n === 1 ? base : `${base}_${n}`;
+}
 
 interface TurnaroundFrame {
   actorName: string;
+  /** unique zip-safe file stem for this character */
+  stem: string;
   angle: 'front' | 'side' | 'back';
   dataUrl: string;
 }
@@ -44,7 +56,7 @@ const ANGLES: Array<{ angle: TurnaroundFrame['angle']; az: number }> = [
 export async function captureTurnarounds(
   onProgress?: (done: number, total: number) => void,
 ): Promise<TurnaroundFrame[]> {
-  const { actors, cameras, activeCameraId } = useStore.getState();
+  const { actors, cameras, activeCameraId, motionScrub } = useStore.getState();
   const cam = cameras.find((c) => c.id === activeCameraId) ?? cameras[0];
   const subjects = actors.filter((a) => !a.hidden);
   if (!cam || subjects.length === 0) return [];
@@ -54,7 +66,12 @@ export async function captureTurnarounds(
   const total = subjects.length * ANGLES.length;
 
   try {
+    // a non-zero scrub makes the preview render the A→B mark lerp instead of
+    // the live camera fields we are about to stage — zero it for the captures
+    useStore.getState().setMotionScrub(0);
+    const usedStems = new Map<string, number>();
     for (const actor of subjects) {
+      const stem = uniqueStem(actor.name, usedStems);
       useStore.getState().setSoloActor(actor.id);
       // frame mid-body for the actual pose (a fallen actor sits near the floor)
       const aimY = Math.max(headHeightY(actor) * 0.55, 0.25);
@@ -74,13 +91,16 @@ export async function captureTurnarounds(
         });
         await sleep(RENDER_SETTLE_MS);
         const dataUrl = capturePreviewJpeg(JPEG_QUALITY);
-        if (dataUrl) frames.push({ actorName: actor.name, angle, dataUrl });
+        if (dataUrl) frames.push({ actorName: actor.name, stem, angle, dataUrl });
         onProgress?.(frames.length, total);
       }
     }
   } finally {
-    useStore.getState().setSoloActor(null);
-    useStore.getState().updateCamera(cam.id, saved);
+    const s = useStore.getState();
+    s.setSoloActor(null);
+    s.setMotionScrub(motionScrub);
+    // the project may have been replaced mid-capture — only restore our camera
+    if (s.cameras.some((c) => c.id === cam.id)) s.updateCamera(cam.id, saved);
   }
   return frames;
 }
@@ -115,6 +135,7 @@ export async function exportReferencePack(
 ): Promise<boolean> {
   if (packing) return false;
   packing = true;
+  const endCapture = beginCapture();
   try {
     const { default: JSZip } = await import('jszip');
     const { shots, scene } = useStore.getState();
@@ -124,15 +145,17 @@ export async function exportReferencePack(
 
     const zip = new JSZip();
     for (const t of turnarounds) {
-      zip.file(`characters/${slug(t.actorName)}_${t.angle}.jpg`, t.dataUrl.split(',')[1], {
+      zip.file(`characters/${t.stem}_${t.angle}.jpg`, t.dataUrl.split(',')[1], {
         base64: true,
       });
     }
-    for (const shot of shots) {
+    shots.forEach((shot, i) => {
       if (shot.thumbnail.startsWith('data:image/')) {
-        zip.file(`shots/${shot.code}.jpg`, shot.thumbnail.split(',')[1], { base64: true });
+        // codes come from untrusted project JSON — never let them shape paths
+        const code = shot.code.replace(/[^A-Za-z0-9]/g, '') || String(i + 1);
+        zip.file(`shots/${code}.jpg`, shot.thumbnail.split(',')[1], { base64: true });
       }
-    }
+    });
     if (shots.length > 0) {
       zip.file('prompts.md', promptBundleMarkdown(shots, scene, scene.targetModel));
       zip.file('shotlist.json', shotListJSON(shots, scene, scene.targetModel));
@@ -144,5 +167,6 @@ export async function exportReferencePack(
     return true;
   } finally {
     packing = false;
+    endCapture();
   }
 }

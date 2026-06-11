@@ -206,11 +206,16 @@ export function pelvisY(rig: PoseRig, height: number): number {
   return height * (standing + (SEG.lyingPelvis - standing) * t);
 }
 
-/** Head-center height (m) by forward kinematics: pelvis → torso → head. */
+/**
+ * Head-center height (m) by forward kinematics: pelvis → torso → head.
+ * Sign convention matches the mannequin mesh: bodyPitch reclines backward
+ * (+rotX) while torso lean and head nod pitch forward (-rotX), so the
+ * effective tilt from vertical is bodyPitch − torsoPitch (− headPitch).
+ */
 export function headHeightY(actor: Pick<Actor, 'pose' | 'rig' | 'height'>): number {
   const rig = resolveRig(actor);
   const h = actor.height;
-  const torsoTilt = rad(rig.bodyPitch + rig.torsoPitch);
-  const headTilt = rad(rig.bodyPitch + rig.torsoPitch + rig.headPitch);
+  const torsoTilt = rad(rig.bodyPitch - rig.torsoPitch);
+  const headTilt = rad(rig.bodyPitch - rig.torsoPitch - rig.headPitch);
   return pelvisY(rig, h) + h * SEG.torso * Math.cos(torsoTilt) + h * SEG.neckHead * Math.cos(headTilt);
 }

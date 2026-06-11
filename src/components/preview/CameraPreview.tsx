@@ -73,9 +73,11 @@ export function CameraPreview() {
     previewGl.current = null;
   }, []);
 
+  // hidden actors are not rendered, so the HUD must not frame around them
+  const visibleActors = useMemo(() => actors.filter((a) => !a.hidden), [actors]);
   const analysis = useMemo(
-    () => (cam ? analyzeShot(cam, actors, aspect) : null),
-    [cam, actors, aspect],
+    () => (cam ? analyzeShot(cam, visibleActors, aspect) : null),
+    [cam, visibleActors, aspect],
   );
 
   const lineStatus = useMemo(() => {
