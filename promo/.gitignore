@@ -1,0 +1,5 @@
+node_modules/
+footage/
+out/
+public/*.webm
+.DS_Store

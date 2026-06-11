@@ -1,0 +1,22 @@
+{
+  "name": "shotblock-promo",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render src/index.ts Promo out/promo.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.475",
+    "@remotion/google-fonts": "4.0.475",
+    "@remotion/media": "4.0.475",
+    "@remotion/transitions": "4.0.475",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "remotion": "4.0.475"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "playwright": "^1.50.0",
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&display=swap" />
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    color: #ece6d8;
+    background: transparent;
+  }
+  .full {
+    width: 1920px; height: 1080px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background:
+      radial-gradient(1400px 800px at 50% -10%, rgba(56,60,78,0.55), transparent 60%),
+      #101117;
+    position: relative;
+  }
+  .full::after {
+    content: ''; position: absolute; inset: 0;
+    background:
+      linear-gradient(to right, transparent calc(33.33% - 1px), rgba(255,255,255,0.04) 33.33%, transparent calc(33.33% + 1px)),
+      linear-gradient(to right, transparent calc(66.66% - 1px), rgba(255,255,255,0.04) 66.66%, transparent calc(66.66% + 1px)),
+      linear-gradient(to bottom, transparent calc(33.33% - 1px), rgba(255,255,255,0.04) 33.33%, transparent calc(33.33% + 1px)),
+      linear-gradient(to bottom, transparent calc(66.66% - 1px), rgba(255,255,255,0.04) 66.66%, transparent calc(66.66% + 1px));
+  }
+  .brand {
+    font-size: 128px; font-weight: 700; letter-spacing: 0.16em; color: #e8b04b;
+    text-shadow: 0 0 80px rgba(232,176,75,0.25);
+  }
+  .tag { font-size: 40px; color: #b9b2a2; margin-top: 28px; letter-spacing: 0.04em; }
+  .sub { font-family: 'IBM Plex Mono', monospace; font-size: 26px; color: #6d7689; margin-top: 56px; letter-spacing: 0.1em; text-transform: uppercase; }
+  .rec {
+    position: absolute; top: 48px; left: 56px; display: flex; align-items: center; gap: 14px;
+    font-family: 'IBM Plex Mono', monospace; font-size: 24px; color: #8a93a3; letter-spacing: 0.12em;
+  }
+  .rec i { width: 18px; height: 18px; border-radius: 50%; background: #c33b2e; }
+  .big { font-size: 84px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.18; text-align: center; max-width: 1500px; }
+  .big b { color: #e8b04b; font-weight: 700; }
+  .url {
+    font-family: 'IBM Plex Mono', monospace; font-size: 34px; color: #e8b04b; margin-top: 64px;
+    border: 2px solid rgba(232,176,75,0.45); padding: 18px 42px; border-radius: 10px;
+    background: rgba(232,176,75,0.07);
+  }
+  /* lower third */
+  .lt {
+    width: 1920px; height: 1080px; position: relative; background: transparent;
+  }
+  .lt-box {
+    position: absolute; left: 64px; bottom: 290px;
+    background: rgba(13,14,19,0.86);
+    border: 1px solid rgba(232,176,75,0.4);
+    border-left: 6px solid #e8b04b;
+    border-radius: 8px;
+    padding: 22px 36px 24px 30px;
+    backdrop-filter: blur(4px);
+  }
+  .lt-head { font-size: 40px; font-weight: 700; letter-spacing: 0.08em; color: #e8b04b; }
+  .lt-sub { font-family: 'IBM Plex Mono', monospace; font-size: 23px; color: #c9c2b2; margin-top: 8px; letter-spacing: 0.03em; }
+</style>
+</head>
+<body>
+<script>
+  const slides = {
+    title: `<div class="full">
+      <div class="rec"><i></i>SHOT PLANNING · 2026</div>
+      <div class="brand">SHOTBLOCK</div>
+      <div class="tag">3D shot planning &amp; storyboards for AI filmmakers</div>
+      <div class="sub">free · no signup · runs in your browser</div>
+    </div>`,
+    end: `<div class="full">
+      <div class="big">Plan the shot.<br/><b>Prompt the model.</b></div>
+      <div class="url">shanghaicellcenter.github.io/shotblock</div>
+      <div class="sub">real lens math · 180° rule · animatics · AI-ready prompts</div>
+    </div>`,
+    lt1: `<div class="lt"><div class="lt-box"><div class="lt-head">BLOCK THE SCENE</div><div class="lt-sub">drag actors &amp; props · stage the space in 3D</div></div></div>`,
+    lt2: `<div class="lt"><div class="lt-box"><div class="lt-head">REAL LENS MATH</div><div class="lt-sub">cinema primes · true FOV · depth of field · shot size</div></div></div>`,
+    lt3: `<div class="lt"><div class="lt-box"><div class="lt-head">CAPTURE COVERAGE</div><div class="lt-sub">every frame becomes a storyboard panel — 1A, 1B, 1C…</div></div></div>`,
+    lt4: `<div class="lt"><div class="lt-box"><div class="lt-head">THE 180° RULE, ENFORCED</div><div class="lt-sub">cross the axis of action — Shotblock flags the cut</div></div></div>`,
+    lt5: `<div class="lt"><div class="lt-box"><div class="lt-head">INSTANT ANIMATIC</div><div class="lt-sub">your panels, cut together with real timecode</div></div></div>`,
+    lt6: `<div class="lt"><div class="lt-box"><div class="lt-head">AI-READY PROMPTS</div><div class="lt-sub">Veo 3 · Runway Gen-4 · Kling 2.x · Luma Ray2 · Sora 2</div></div></div>`,
+  };
+  const key = new URLSearchParams(location.search).get('slide') || 'title';
+  document.body.innerHTML = slides[key] || slides.title;
+</script>
+</body>
+</html>
