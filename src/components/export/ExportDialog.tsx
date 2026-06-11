@@ -1,0 +1,138 @@
+import { useRef, useState } from 'react';
+import {
+  downloadText,
+  openPrintableSheet,
+  promptBundleMarkdown,
+  promptForShot,
+  storyboardSheetHTML,
+} from '../../lib/exporters';
+import { TARGET_MODELS, type TargetModel } from '../../lib/prompt';
+import { useStore } from '../../state/store';
+
+export function ExportDialog() {
+  const shots = useStore((s) => s.shots);
+  const scene = useStore((s) => s.scene);
+  const setExportOpen = useStore((s) => s.setExportOpen);
+  const serialize = useStore((s) => s.serialize);
+  const loadProject = useStore((s) => s.loadProject);
+  const [model, setModel] = useState<TargetModel>(scene.targetModel);
+  const [copied, setCopied] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const copy = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(key);
+      setTimeout(() => setCopied(null), 1400);
+    } catch {
+      // clipboard denied — selection fallback omitted intentionally
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={() => setExportOpen(false)}>
+      <div className="modal" style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+        <button className="modal-close" onClick={() => setExportOpen(false)} aria-label="Close">
+          ✕
+        </button>
+        <h2>
+          Export <b>{shots.length}</b> shots
+        </h2>
+
+        <div className="export-section">
+          <h3>AI-ready prompts</h3>
+          <div className="field-row" style={{ marginBottom: 10 }}>
+            {TARGET_MODELS.map((m) => (
+              <button
+                key={m.id}
+                className={`chip ${model === m.id ? 'active' : ''}`}
+                onClick={() => setModel(m.id)}
+              >
+                {m.name}
+              </button>
+            ))}
+            <button
+              className="btn"
+              style={{ marginLeft: 'auto' }}
+              onClick={() => copy('all', promptBundleMarkdown(shots, scene, model))}
+            >
+              {copied === 'all' ? '✓ Copied' : 'Copy all'}
+            </button>
+            <button
+              className="btn"
+              onClick={() =>
+                downloadText(
+                  `shotblock-prompts-${model}.md`,
+                  promptBundleMarkdown(shots, scene, model),
+                  'text/markdown',
+                )
+              }
+            >
+              ⬇ .md
+            </button>
+          </div>
+          {shots.length === 0 && <p className="inspector-empty">Capture shots first.</p>}
+          {shots.map((shot) => {
+            const { prompt, negativePrompt } = promptForShot(shot, scene, model);
+            return (
+              <div key={shot.id} className="prompt-block">
+                <div className="prompt-block-head">
+                  {shot.code} · {shot.shotSize} · {shot.camera.focal}mm · {shot.durationSec}s
+                  <button className="btn" onClick={() => copy(shot.id, prompt)}>
+                    {copied === shot.id ? '✓' : 'Copy'}
+                  </button>
+                </div>
+                {prompt}
+                {negativePrompt && (
+                  <div style={{ marginTop: 6, opacity: 0.65 }}>negative: {negativePrompt}</div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="export-section">
+          <h3>Storyboard sheet</h3>
+          <div className="field-row">
+            <button
+              className="btn btn-accent"
+              disabled={shots.length === 0}
+              onClick={() => openPrintableSheet(storyboardSheetHTML(shots, scene, model))}
+            >
+              ⎙ Open printable 6-up sheet (print → PDF)
+            </button>
+          </div>
+        </div>
+
+        <div className="export-section">
+          <h3>Project</h3>
+          <div className="field-row">
+            <button
+              className="btn"
+              onClick={() =>
+                downloadText('shotblock-project.json', serialize(), 'application/json')
+              }
+            >
+              ⬇ Save project .json
+            </button>
+            <button className="btn" onClick={() => fileRef.current?.click()}>
+              ⬆ Load project
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json"
+              hidden
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const ok = loadProject(await file.text());
+                if (ok) setExportOpen(false);
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

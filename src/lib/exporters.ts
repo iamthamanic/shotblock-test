@@ -1,0 +1,178 @@
+/**
+ * Export pipelines: printable 6-up storyboard sheet (research §5.2: film
+ * industry default 2×3 grid), AI prompt bundle, and project JSON download.
+ */
+
+import { analyzeShot } from './camera';
+import { toTimecode } from './ids';
+import { getSensor } from './lens';
+import { buildPrompt, LIGHTING_PRESETS, STYLE_PRESETS, type PromptInput, type TargetModel } from './prompt';
+import type { SceneMeta } from '../state/store';
+import type { Actor, Shot } from './types';
+
+export function resolveLighting(scene: SceneMeta): string {
+  return scene.lightingText.trim() || LIGHTING_PRESETS[scene.lightingKey] || '';
+}
+
+export function resolveStyle(scene: SceneMeta): string {
+  return scene.styleText.trim() || STYLE_PRESETS[scene.styleKey] || '';
+}
+
+/** Subject clause assembled from the shot's actor snapshot + action line. */
+export function subjectClause(shot: Shot): string {
+  const names = shot.actors.map((a) => a.name).join(' and ');
+  const base = shot.action.trim();
+  if (base) return base;
+  if (shot.subjectId) {
+    const subject = shot.actors.find((a) => a.id === shot.subjectId);
+    if (subject) return `${subject.name} holds the moment`;
+  }
+  return names ? `${names} in the scene` : 'the scene';
+}
+
+export function promptInputForShot(shot: Shot, scene: SceneMeta): PromptInput {
+  // Re-analyze from the snapshot so prompts survive scene edits after capture.
+  const snapActors: Actor[] = shot.actors.map((a) => ({
+    id: a.id,
+    name: a.name,
+    color: '',
+    x: a.x,
+    z: a.z,
+    rotY: 0,
+    height: 1.75,
+  }));
+  const analysis = analyzeShot(shot.camera, snapActors);
+  return {
+    shotSize: shot.shotSize,
+    angle: analysis.angle,
+    focal: shot.camera.focal,
+    totalDofM: analysis.dof?.totalM ?? Infinity,
+    movement: shot.camera.movement,
+    subjects: subjectClause(shot),
+    scene: scene.description,
+    lighting: resolveLighting(scene),
+    style: resolveStyle(scene),
+  };
+}
+
+export function promptForShot(shot: Shot, scene: SceneMeta, model: TargetModel) {
+  return buildPrompt(promptInputForShot(shot, scene), model);
+}
+
+/** Markdown bundle of every shot's prompt for download. */
+export function promptBundleMarkdown(
+  shots: readonly Shot[],
+  scene: SceneMeta,
+  model: TargetModel,
+): string {
+  const lines: string[] = [
+    `# Shotblock — AI prompts (${model})`,
+    '',
+    `Scene: ${scene.description}`,
+    '',
+  ];
+  shots.forEach((shot) => {
+    const { prompt, negativePrompt } = promptForShot(shot, scene, model);
+    lines.push(`## Shot ${shot.code} · ${shot.shotSize} · ${shot.camera.focal}mm · ${shot.durationSec}s`);
+    lines.push('');
+    lines.push(prompt);
+    if (negativePrompt) {
+      lines.push('');
+      lines.push(`**Negative prompt:** ${negativePrompt}`);
+    }
+    lines.push('');
+  });
+  return lines.join('\n');
+}
+
+function esc(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/**
+ * Printable storyboard sheet: 6-up (2×3) panels with shot code, size,
+ * lens/angle, movement, action and timing — print to PDF from the browser.
+ */
+export function storyboardSheetHTML(
+  shots: readonly Shot[],
+  scene: SceneMeta,
+  model: TargetModel,
+): string {
+  let runningSec = 0;
+  const panels = shots
+    .map((shot) => {
+      const sensor = getSensor(shot.camera.sensorId);
+      const { prompt } = promptForShot(shot, scene, model);
+      const start = toTimecode(runningSec);
+      runningSec += shot.durationSec;
+      return `
+      <article class="panel">
+        <div class="frame">${
+          shot.thumbnail
+            ? `<img src="${shot.thumbnail}" alt="Shot ${esc(shot.code)}" />`
+            : '<div class="empty">no frame</div>'
+        }</div>
+        <header>
+          <span class="code">${esc(shot.code)}</span>
+          <span class="size">${esc(shot.shotSize)}</span>
+          <span class="lens">${shot.camera.focal}mm · ${esc(sensor.name.split(' (')[0])} · f/${shot.camera.aperture}</span>
+        </header>
+        <p class="move">${esc(shot.camera.movement)} · ${shot.durationSec}s · in ${start}</p>
+        <p class="action">${esc(shot.action || '—')}</p>
+        <p class="prompt">${esc(prompt)}</p>
+      </article>`;
+    })
+    .join('\n');
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Shotblock — Storyboard</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 10px/1.45 "Helvetica Neue", Arial, sans-serif; color: #111; padding: 16px; }
+  h1 { font-size: 16px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .meta { color: #555; margin: 4px 0 14px; font-size: 11px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .panel { border: 1px solid #222; padding: 6px; break-inside: avoid; }
+  .frame { aspect-ratio: 16 / 9; background: #000; display: flex; align-items: center; justify-content: center; }
+  .frame img { width: 100%; height: 100%; object-fit: cover; }
+  .empty { color: #888; }
+  header { display: flex; gap: 8px; align-items: baseline; margin-top: 5px; }
+  .code { font-weight: 700; font-size: 13px; }
+  .size { border: 1px solid #111; padding: 0 4px; font-weight: 600; }
+  .lens { color: #444; margin-left: auto; }
+  .move { color: #444; margin-top: 2px; }
+  .action { margin-top: 3px; min-height: 12px; }
+  .prompt { margin-top: 4px; padding-top: 4px; border-top: 1px dotted #999; color: #333;
+            font-size: 8.5px; line-height: 1.35; }
+  @media print { body { padding: 0; } }
+</style>
+</head>
+<body>
+  <h1>Shotblock — Storyboard</h1>
+  <p class="meta">Scene: ${esc(scene.description)} · ${shots.length} shots · total ${toTimecode(runningSec)} @24fps · prompts: ${esc(model)}</p>
+  <main class="grid">${panels}</main>
+  <script>window.addEventListener('load', () => setTimeout(() => window.print(), 400));</script>
+</body>
+</html>`;
+}
+
+export function downloadText(filename: string, text: string, mime = 'text/plain'): void {
+  const blob = new Blob([text], { type: `${mime};charset=utf-8` });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function openPrintableSheet(html: string): void {
+  const win = window.open('', '_blank');
+  if (!win) return;
+  win.document.write(html);
+  win.document.close();
+}

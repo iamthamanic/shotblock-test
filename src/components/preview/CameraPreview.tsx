@@ -1,0 +1,161 @@
+import { useMemo, useRef } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { PerspectiveCamera } from '@react-three/drei';
+import type { PerspectiveCamera as ThreePerspectiveCamera } from 'three';
+import { liveLineStatus } from '../../lib/boardChecks';
+import { analyzeShot } from '../../lib/camera';
+import { isJumpCutRisk } from '../../lib/continuity';
+import { getSensor, vFovDeg } from '../../lib/lens';
+import { ANGLE_WORDS } from '../../lib/prompt';
+import { useStore } from '../../state/store';
+import type { CameraItem } from '../../lib/types';
+import { SceneContent } from '../viewport/SceneContent';
+import { previewGl } from './previewGl';
+
+function SyncedCamera({ cam }: { cam: CameraItem }) {
+  const ref = useRef<ThreePerspectiveCamera>(null);
+  const sensor = getSensor(cam.sensorId);
+  const fov = vFovDeg(sensor, cam.focal);
+
+  useFrame(() => {
+    const c = ref.current;
+    if (!c) return;
+    c.position.set(cam.x, cam.y, cam.z);
+    c.up.set(0, 1, 0);
+    c.lookAt(cam.tx, cam.ty, cam.tz);
+    if (cam.roll !== 0) c.rotateZ((-cam.roll * Math.PI) / 180);
+  });
+
+  return <PerspectiveCamera ref={ref} makeDefault fov={fov} near={0.05} far={300} />;
+}
+
+/** Letterboxed, sensor-true view through the active camera, with a film HUD. */
+export function CameraPreview() {
+  const cameras = useStore((s) => s.cameras);
+  const actors = useStore((s) => s.actors);
+  const shots = useStore((s) => s.shots);
+  const axisAId = useStore((s) => s.axisAId);
+  const axisBId = useStore((s) => s.axisBId);
+  const activeCameraId = useStore((s) => s.activeCameraId);
+  const setActiveCamera = useStore((s) => s.setActiveCamera);
+  const captureShot = useStore((s) => s.captureShot);
+
+  const cam = cameras.find((c) => c.id === activeCameraId) ?? cameras[0];
+
+  const analysis = useMemo(() => (cam ? analyzeShot(cam, actors) : null), [cam, actors]);
+
+  const lineStatus = useMemo(
+    () =>
+      cam
+        ? liveLineStatus(shots, { x: cam.x, z: cam.z }, actors, axisAId, axisBId)
+        : ({ kind: 'none' } as const),
+    [cam, shots, actors, axisAId, axisBId],
+  );
+
+  const jumpRisk = useMemo(() => {
+    if (!cam || !analysis?.subject) return false;
+    const last = shots[shots.length - 1];
+    if (!last || last.subjectId !== analysis.subject.id) return false;
+    const snap = last.actors.find((a) => a.id === last.subjectId);
+    if (!snap) return false;
+    return isJumpCutRisk(
+      {
+        subject: { x: snap.x, z: snap.z },
+        camera: { x: last.camera.x, z: last.camera.z },
+        shotSize: last.shotSize,
+      },
+      {
+        subject: { x: analysis.subject.x, z: analysis.subject.z },
+        camera: { x: cam.x, z: cam.z },
+        shotSize: analysis.band.code,
+      },
+    );
+  }, [cam, analysis, shots]);
+
+  if (!cam) {
+    return (
+      <div className="preview-wrap">
+        <p className="inspector-empty">Add a camera to see its frame.</p>
+      </div>
+    );
+  }
+
+  const sensor = getSensor(cam.sensorId);
+  const aspect = sensor.width / sensor.height;
+
+  const handleCapture = () => {
+    const gl = previewGl.current;
+    if (!gl) return;
+    captureShot(gl.domElement.toDataURL('image/jpeg', 0.85));
+  };
+
+  const lineHud =
+    lineStatus.kind === 'cross' ? (
+      <span className="hud-pill hud-line cross">⚠ CROSSES LINE vs {lineStatus.prevCode}</span>
+    ) : lineStatus.kind === 'neutral' ? (
+      <span className="hud-pill hud-line neutral">ON AXIS · neutral</span>
+    ) : lineStatus.kind === 'ok' ? (
+      <span className="hud-pill hud-line ok">180° OK</span>
+    ) : lineStatus.kind === 'first' ? (
+      <span className="hud-pill hud-line neutral">180° sets here</span>
+    ) : null;
+
+  return (
+    <div className="preview-wrap">
+      <div className="preview-head">
+        <span className="preview-title">Camera preview</span>
+        <select
+          className="preview-cam-select"
+          value={cam.id}
+          onChange={(e) => setActiveCamera(e.target.value)}
+          aria-label="Active camera"
+        >
+          {cameras.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="preview-frame" style={{ aspectRatio: `${aspect}` }}>
+        <Canvas gl={{ preserveDrawingBuffer: true }} dpr={[1.5, 2]} shadows
+          onCreated={({ gl }) => {
+            previewGl.current = gl;
+          }}
+        >
+          <color attach="background" args={['#101117']} />
+          <fog attach="fog" args={['#101117', 18, 50]} />
+          <SyncedCamera cam={cam} />
+          <SceneContent interactive={false} />
+        </Canvas>
+
+        <div className="hud">
+          <div className="hud-thirds" />
+          <span className="hud-pill hud-size">
+            <b>{analysis?.band.code}</b> {analysis?.band.name}
+          </span>
+          {lineHud}
+          {jumpRisk && <span className="hud-pill hud-jump">30° jump-cut risk</span>}
+          <span className="hud-pill hud-lens">
+            {cam.focal}mm f/{cam.aperture} ·{' '}
+            {analysis ? ANGLE_WORDS[analysis.angle].split(' ')[0].replace(',', '') : ''}
+          </span>
+          <span className="hud-pill hud-dof">
+            {analysis?.dof && analysis.depthM
+              ? `${analysis.depthM.toFixed(1)}m · dof ${
+                  analysis.dof.totalM === Infinity ? '∞' : `${analysis.dof.totalM.toFixed(2)}m`
+                }`
+              : 'no subject'}
+          </span>
+        </div>
+      </div>
+
+      <div className="capture-row">
+        <button className="btn btn-accent capture-btn" onClick={handleCapture}>
+          ⏺ Capture shot
+        </button>
+      </div>
+    </div>
+  );
+}
