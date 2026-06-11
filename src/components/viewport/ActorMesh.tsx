@@ -1,6 +1,7 @@
 import { Html } from '@react-three/drei';
+import { headHeightY, pelvisY, resolveRig, SEG } from '../../lib/pose';
 import { useStore } from '../../state/store';
-import type { Actor } from '../../lib/types';
+import type { Actor, PoseRig } from '../../lib/types';
 import { useGroundDrag } from './useGroundDrag';
 
 interface Props {
@@ -8,7 +9,121 @@ interface Props {
   interactive: boolean;
 }
 
-/** Stylized mannequin with standing/sitting poses, facing wedge, label. */
+const rad = (d: number) => (d * Math.PI) / 180;
+
+const SKIN = '#d9c6a8';
+const PANTS = '#3d4350';
+
+function mat(color: string, roughness = 0.75) {
+  return <meshStandardMaterial color={color} roughness={roughness} />;
+}
+
+/** Capsule limb hanging from its local origin (the joint pivot) down -Y. */
+function Limb({ len, r, color }: { len: number; r: number; color: string }) {
+  return (
+    <mesh position={[0, -len / 2, 0]} castShadow>
+      <capsuleGeometry args={[r, Math.max(len - 2 * r, 0.01), 4, 10]} />
+      {mat(color)}
+    </mesh>
+  );
+}
+
+/** One arm: shoulder pivot → upper arm → elbow pivot → forearm. */
+function Arm({
+  side,
+  rig,
+  h,
+  color,
+}: {
+  side: 1 | -1;
+  rig: PoseRig;
+  h: number;
+  color: string;
+}) {
+  const pitch = side === 1 ? rig.rShoulderPitch : rig.lShoulderPitch;
+  const spread = side === 1 ? rig.rShoulderSpread : rig.lShoulderSpread;
+  const elbow = side === 1 ? rig.rElbow : rig.lElbow;
+  const upperLen = h * 0.15;
+  return (
+    <group
+      position={[side * h * 0.105, h * 0.28, 0]}
+      rotation={[rad(pitch), 0, side * rad(spread)]}
+    >
+      <Limb len={upperLen} r={h * 0.028} color={color} />
+      <group position={[0, -upperLen, 0]} rotation={[rad(elbow), 0, 0]}>
+        <Limb len={h * 0.15} r={h * 0.025} color={SKIN} />
+      </group>
+    </group>
+  );
+}
+
+/** One leg: hip pivot → thigh → knee pivot → shin. */
+function Leg({ side, rig, h }: { side: 1 | -1; rig: PoseRig; h: number }) {
+  const hip = side === 1 ? rig.rHipPitch : rig.lHipPitch;
+  const knee = side === 1 ? rig.rKnee : rig.lKnee;
+  const thighLen = h * SEG.thigh;
+  return (
+    <group position={[side * h * 0.055, 0, 0]} rotation={[rad(hip), 0, 0]}>
+      <Limb len={thighLen} r={h * 0.042} color={PANTS} />
+      <group position={[0, -thighLen, 0]} rotation={[-rad(knee), 0, 0]}>
+        <Limb len={h * SEG.shin} r={h * 0.035} color={PANTS} />
+      </group>
+    </group>
+  );
+}
+
+/**
+ * Articulated mannequin (libtv parity: 关节级姿势控制). Hierarchy pivots:
+ * pelvis (recline) → torso (lean/twist) → head (nod/turn) + arms (shoulder/
+ * elbow); pelvis → legs (hip/knee). The character faces -Z, so for segments
+ * pointing up forward = -rotX, for limbs hanging down forward = +rotX.
+ */
+function Mannequin({ actor }: { actor: Actor }) {
+  const rig = resolveRig(actor);
+  const h = actor.height;
+  const torsoLen = h * SEG.torso;
+  const torsoR = h * 0.095;
+
+  return (
+    <group position={[0, pelvisY(rig, h), 0]} rotation={[rad(rig.bodyPitch), 0, 0]}>
+      {/* pelvis block */}
+      <mesh position={[0, 0.01, 0]} castShadow>
+        <boxGeometry args={[h * 0.16, h * 0.09, h * 0.1]} />
+        {mat(PANTS)}
+      </mesh>
+
+      <group rotation={[-rad(rig.torsoPitch), rad(rig.torsoYaw), 0]}>
+        {/* torso */}
+        <mesh position={[0, torsoLen / 2, 0]} castShadow>
+          <capsuleGeometry args={[torsoR, Math.max(torsoLen - 2 * torsoR, 0.01), 6, 14]} />
+          {mat(actor.color, 0.7)}
+        </mesh>
+        {/* head */}
+        <group position={[0, torsoLen, 0]} rotation={[-rad(rig.headPitch), rad(rig.headYaw), 0]}>
+          <mesh position={[0, h * SEG.neckHead, 0]} castShadow>
+            <sphereGeometry args={[h * SEG.headR, 18, 14]} />
+            {mat(SKIN, 0.6)}
+          </mesh>
+          {/* nose wedge: head-level facing cue */}
+          <mesh
+            position={[0, h * SEG.neckHead, -h * SEG.headR - 0.02]}
+            rotation={[-Math.PI / 2, 0, 0]}
+          >
+            <coneGeometry args={[0.035, 0.09, 4]} />
+            {mat(actor.color, 0.5)}
+          </mesh>
+        </group>
+        <Arm side={1} rig={rig} h={h} color={actor.color} />
+        <Arm side={-1} rig={rig} h={h} color={actor.color} />
+      </group>
+
+      <Leg side={1} rig={rig} h={h} />
+      <Leg side={-1} rig={rig} h={h} />
+    </group>
+  );
+}
+
+/** Posable mannequin with facing wedge, ground ring and label. */
 export function ActorMesh({ actor, interactive }: Props) {
   const select = useStore((s) => s.select);
   const updateActor = useStore((s) => s.updateActor);
@@ -25,50 +140,17 @@ export function ActorMesh({ actor, interactive }: Props) {
     onPick: () => select({ type: 'actor', id: actor.id }),
   });
 
-  const h = actor.height;
-  const sitting = actor.pose === 'sitting';
-  // seated proportions: pelvis at seat height, torso/head lowered
-  const seatY = 0.45;
-  const torsoY = sitting ? seatY + h * 0.22 : h * 0.66;
-  const headY = sitting ? seatY + h * 0.46 : h * 0.93;
   const handlers = interactive ? drag : {};
+  const labelY = headHeightY(actor) + 0.35;
 
   return (
     <group position={[actor.x, 0, actor.z]} rotation={[0, actor.rotY, 0]}>
       <group {...handlers}>
-        {sitting ? (
-          <>
-            {/* thighs forward */}
-            <mesh position={[0, seatY, -0.18]} castShadow>
-              <boxGeometry args={[0.3, 0.14, 0.45]} />
-              <meshStandardMaterial color="#3d4350" roughness={0.85} />
-            </mesh>
-            {/* shins down */}
-            <mesh position={[0, seatY / 2 - 0.05, -0.38]} castShadow>
-              <boxGeometry args={[0.26, seatY, 0.13]} />
-              <meshStandardMaterial color="#3d4350" roughness={0.85} />
-            </mesh>
-          </>
-        ) : (
-          <mesh position={[0, h * 0.25, 0]} castShadow>
-            <boxGeometry args={[0.26, h * 0.5, 0.18]} />
-            <meshStandardMaterial color="#3d4350" roughness={0.85} />
-          </mesh>
-        )}
-        {/* torso */}
-        <mesh position={[0, torsoY, 0]} castShadow>
-          <capsuleGeometry args={[0.17, h * 0.3, 6, 14]} />
-          <meshStandardMaterial color={actor.color} roughness={0.7} />
-        </mesh>
-        {/* head */}
-        <mesh position={[0, headY, 0]} castShadow>
-          <sphereGeometry args={[h * 0.075, 18, 14]} />
-          <meshStandardMaterial color="#d9c6a8" roughness={0.6} />
-        </mesh>
-        {/* facing wedge (nose direction = -Z of the group) */}
-        <mesh position={[0, torsoY, -0.24]} rotation={[-Math.PI / 2, 0, 0]}>
+        <Mannequin actor={actor} />
+        {/* ground-level facing wedge */}
+        <mesh position={[0, 0.04, -0.34]} rotation={[-Math.PI / 2, 0, 0]}>
           <coneGeometry args={[0.07, 0.18, 4]} />
-          <meshStandardMaterial color={actor.color} roughness={0.5} />
+          {mat(actor.color, 0.5)}
         </mesh>
       </group>
 
@@ -83,7 +165,7 @@ export function ActorMesh({ actor, interactive }: Props) {
       </mesh>
 
       {interactive && showLabels && (
-        <Html position={[0, (sitting ? headY : h) + 0.22, 0]} center distanceFactor={11} occlude={false} zIndexRange={[20, 0]}>
+        <Html position={[0, labelY, 0]} center distanceFactor={11} occlude={false} zIndexRange={[20, 0]}>
           <div
             style={{
               font: '500 11px "IBM Plex Mono", monospace',

@@ -1,7 +1,6 @@
 import { Line } from '@react-three/drei';
+import { headHeightY } from '../../lib/pose';
 import { useStore } from '../../state/store';
-
-const headHeight = (pose: string, h: number) => (pose === 'sitting' ? 0.45 + h * 0.46 : h * 0.93);
 
 /** Eyelines: from each character's head toward their look target (or facing). */
 export function Eyelines() {
@@ -12,10 +11,10 @@ export function Eyelines() {
   return (
     <group>
       {actors.map((a) => {
-        const fromY = headHeight(a.pose, a.height);
+        const fromY = headHeightY(a);
         const target = actors.find((t) => t.id === a.lookTargetId);
         const to: [number, number, number] = target
-          ? [target.x, headHeight(target.pose, target.height), target.z]
+          ? [target.x, headHeightY(target), target.z]
           : [a.x - Math.sin(a.rotY) * 2.6, fromY, a.z - Math.cos(a.rotY) * 2.6];
         return (
           <Line

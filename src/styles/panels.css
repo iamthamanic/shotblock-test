@@ -532,3 +532,48 @@
     max-width: 100%;
   }
 }
+
+/* ---- pose editor (libtv parity: 姿势预设 + 关节级控制) ---- */
+.pose-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.joints {
+  margin: 6px 0 10px;
+  border: 1px solid var(--line, #262b36);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+
+.joints > summary {
+  cursor: pointer;
+  font: 500 11px 'IBM Plex Mono', monospace;
+  color: var(--ink-dim, #8b93a3);
+  letter-spacing: 0.05em;
+  padding: 4px 0;
+}
+
+.joints > summary:hover {
+  color: var(--accent, #e8b04b);
+}
+
+.joint-group {
+  border: none;
+  border-top: 1px dashed var(--line, #262b36);
+  margin: 6px 0 0;
+  padding: 4px 0 0;
+}
+
+.joint-group legend {
+  font: 600 10px 'IBM Plex Mono', monospace;
+  color: var(--ink-dim, #8b93a3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding-right: 6px;
+}
+
+.joint-group .field {
+  margin: 2px 0;
+}

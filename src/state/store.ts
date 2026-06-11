@@ -13,6 +13,7 @@ import {
 import { makeId, shotCode } from '../lib/ids';
 import { aspectRatioOf, getSensor, hFovForAspect, vFovForAspect } from '../lib/lens';
 import { classifyMove } from '../lib/movement';
+import { clampRig, isPoseKey } from '../lib/pose';
 import type { Movement, TargetModel } from '../lib/prompt';
 import { buildScene } from '../lib/sceneChat';
 import type {
@@ -162,7 +163,8 @@ function sanitizeProject(p: PersistedProject): PersistedProject | null {
     ...p,
     actors: p.actors.map((a) => ({
       ...a,
-      pose: a.pose ?? ('standing' as const),
+      pose: isPoseKey(a.pose) ? a.pose : ('standing' as const),
+      ...(a.rig ? { rig: clampRig(a.rig) } : {}),
       x: finite(a.x, 0),
       z: finite(a.z, 0),
       rotY: finite(a.rotY, 0),
@@ -549,7 +551,7 @@ export const useStore = create<ShotblockState>((set, get) => ({
         thumbnail,
         camera: { ...snapCamera(cam), movement },
         cameraId: live.id,
-        actors: s.actors.map((a) => ({ id: a.id, name: a.name, x: a.x, z: a.z, color: a.color })),
+        actors: s.actors.map((a) => ({ id: a.id, name: a.name, x: a.x, z: a.z, color: a.color, pose: a.pose })),
         axisAId: s.axisAId ?? undefined,
         axisBId: s.axisBId ?? undefined,
         shotSize: analysis.band.code,

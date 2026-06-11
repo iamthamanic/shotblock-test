@@ -3,7 +3,39 @@
 import type { Movement } from './prompt';
 import type { ShotSizeCode } from './shotSize';
 
-export type ActorPose = 'standing' | 'sitting';
+export type ActorPose =
+  | 'standing'
+  | 'sitting'
+  | 'walking'
+  | 'running'
+  | 'pointing'
+  | 'fighting'
+  | 'crouching'
+  | 'fallen'
+  | 'talking';
+
+/**
+ * Joint-level pose: 15 degrees of freedom in degrees. Positive = forward
+ * swing, except spreads (away from body) and bodyPitch (recline onto back).
+ * Limits and presets live in lib/pose.ts.
+ */
+export interface PoseRig {
+  bodyPitch: number;
+  headPitch: number;
+  headYaw: number;
+  torsoPitch: number;
+  torsoYaw: number;
+  lShoulderPitch: number;
+  lShoulderSpread: number;
+  lElbow: number;
+  rShoulderPitch: number;
+  rShoulderSpread: number;
+  rElbow: number;
+  lHipPitch: number;
+  lKnee: number;
+  rHipPitch: number;
+  rKnee: number;
+}
 
 export interface GroundMark {
   x: number;
@@ -22,6 +54,8 @@ export interface Actor {
   /** meters (standing) */
   height: number;
   pose: ActorPose;
+  /** joint overrides on top of the pose preset (degrees, see PoseRig) */
+  rig?: Partial<PoseRig>;
   /** eyeline: which entity this character is looking at */
   lookTargetId?: string;
   /** blocking path: walk start/end marks */
@@ -123,6 +157,8 @@ export interface ShotActorSnap {
   z: number;
   /** marker color at capture, for prompt position references */
   color?: string;
+  /** pose preset at capture, for prompt pose descriptors */
+  pose?: ActorPose;
 }
 
 export interface Shot {

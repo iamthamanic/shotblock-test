@@ -7,6 +7,7 @@ import { analyzeShot } from './camera';
 import { colorName } from './color';
 import { toTimecode } from './ids';
 import { getSensor } from './lens';
+import { poseDescriptor } from './pose';
 import { buildPrompt, LIGHTING_PRESETS, STYLE_PRESETS, type PromptInput, type TargetModel } from './prompt';
 import type { SceneMeta } from '../state/store';
 import type { Actor, Shot, ShotActorSnap } from './types';
@@ -19,11 +20,13 @@ export function resolveStyle(scene: SceneMeta): string {
   return scene.styleText.trim() || STYLE_PRESETS[scene.styleKey] || '';
 }
 
-/** "Maya (in amber)" — color tags make video models match blocking
- *  (libtv parity: 色块站位标记). */
+/** "Maya (in amber, seated)" — color tags make video models match blocking
+ *  (libtv parity: 色块站位标记), pose descriptors carry the staging. */
 export function nameWithColor(a: ShotActorSnap): string {
-  const c = a.color ? colorName(a.color) : '';
-  return c ? `${a.name} (in ${c})` : a.name;
+  const tags = [a.color ? `in ${colorName(a.color)}` : '', poseDescriptor(a.pose)]
+    .filter(Boolean)
+    .join(', ');
+  return tags ? `${a.name} (${tags})` : a.name;
 }
 
 /** Subject clause assembled from the shot's actor snapshot + action line. */
@@ -48,7 +51,7 @@ export function promptInputForShot(shot: Shot, scene: SceneMeta): PromptInput {
     z: a.z,
     rotY: 0,
     height: 1.75,
-    pose: 'standing' as const,
+    pose: a.pose ?? ('standing' as const),
   }));
   const analysis = analyzeShot(shot.camera, snapActors);
   return {
@@ -140,6 +143,7 @@ export function shotListJSON(
         x: a.x,
         z: a.z,
         marker: a.color ? colorName(a.color) : undefined,
+        pose: poseDescriptor(a.pose) || undefined,
       })),
       action: shot.action,
       dialogue: shot.dialogue,

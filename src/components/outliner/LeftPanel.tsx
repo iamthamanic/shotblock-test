@@ -113,7 +113,7 @@ export function LeftPanel() {
       <div className="outliner">
         <p className="outliner-group">Characters</p>
         {actors.map((a) => (
-          <OutlinerRow key={a.id} sel={{ type: 'actor', id: a.id }} name={a.name} meta={a.pose === 'sitting' ? 'sit' : ''} />
+          <OutlinerRow key={a.id} sel={{ type: 'actor', id: a.id }} name={a.name} meta={a.pose === 'standing' ? '' : a.pose} />
         ))}
         <p className="outliner-group">Props & set</p>
         {props.map((p) => (

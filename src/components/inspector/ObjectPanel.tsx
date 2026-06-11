@@ -1,8 +1,47 @@
 import { useStore } from '../../state/store';
-import type { ActorPose } from '../../lib/types';
+import { clampRig, JOINT_DEFS, POSE_KEYS, resolveRig } from '../../lib/pose';
+import type { Actor } from '../../lib/types';
 
 const deg = (rad: number) => Math.round((rad * 180) / Math.PI);
 const rad = (d: number) => (d * Math.PI) / 180;
+
+const JOINT_GROUPS = ['Body', 'Head', 'Left arm', 'Right arm', 'Left leg', 'Right leg'] as const;
+
+/** Per-joint sliders over the resolved rig (libtv parity: 关节级控制). */
+function JointEditor({ actor, onChange }: { actor: Actor; onChange: (rig: Actor['rig']) => void }) {
+  const rig = resolveRig(actor);
+
+  return (
+    <details className="joints">
+      <summary>Joints (fine-tune)</summary>
+      {JOINT_GROUPS.map((group) => (
+        <fieldset className="joint-group" key={group}>
+          <legend>{group}</legend>
+          {JOINT_DEFS.filter((j) => j.group === group).map((j) => (
+            <div className="field" key={j.key}>
+              <label htmlFor={`joint-${j.key}`}>{j.label}</label>
+              <input
+                id={`joint-${j.key}`}
+                type="range"
+                min={j.min}
+                max={j.max}
+                step={1}
+                value={Math.round(rig[j.key])}
+                onChange={(e) => onChange(clampRig({ ...rig, [j.key]: Number(e.target.value) }))}
+              />
+              <span className="field-value">{Math.round(rig[j.key])}°</span>
+            </div>
+          ))}
+        </fieldset>
+      ))}
+      {actor.rig && (
+        <button className="chip" onClick={() => onChange(undefined)}>
+          ↺ reset to preset
+        </button>
+      )}
+    </details>
+  );
+}
 
 export function ActorPanel({ id }: { id: string }) {
   const actor = useStore((s) => s.actors.find((a) => a.id === id));
@@ -22,18 +61,20 @@ export function ActorPanel({ id }: { id: string }) {
       </div>
       <div className="field">
         <label>Pose</label>
-        <div className="field-row">
-          {(['standing', 'sitting'] as ActorPose[]).map((p) => (
+        <div className="field-row pose-grid">
+          {POSE_KEYS.map((p) => (
             <button
               key={p}
               className={`chip ${actor.pose === p ? 'active' : ''}`}
-              onClick={() => updateActor(id, { pose: p })}
+              title={`Apply ${p} pose preset`}
+              onClick={() => updateActor(id, { pose: p, rig: undefined })}
             >
               {p}
             </button>
           ))}
         </div>
       </div>
+      <JointEditor actor={actor} onChange={(rig) => updateActor(id, { rig })} />
       <div className="field">
         <label htmlFor="actor-height">Height</label>
         <input
