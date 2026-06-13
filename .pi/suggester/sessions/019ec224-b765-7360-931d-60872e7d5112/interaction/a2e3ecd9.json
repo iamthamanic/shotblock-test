@@ -1,0 +1,30 @@
+{
+  "stateVersion": 9,
+  "pendingNextTurnObservation": {
+    "suggestionTurnId": "a2e3ecd9",
+    "suggestionShownAt": "2026-06-13T18:02:19.864Z",
+    "userPromptSubmittedAt": "2026-06-13T18:03:40.130Z",
+    "variantName": "default",
+    "strategy": "compact",
+    "requestedStrategy": "compact"
+  },
+  "steeringHistory": [
+    {
+      "turnId": "47b0a794",
+      "suggestedPrompt": "ja, installieren",
+      "actualUserPrompt": "kannst du das projekt einmal starten damit ich die ui sehe ?",
+      "classification": "changed_course",
+      "similarity": 0.13157894736842105,
+      "timestamp": "2026-06-13T18:01:51.855Z"
+    },
+    {
+      "turnId": "a2e3ecd9",
+      "suggestedPrompt": "ja, lass laufen",
+      "actualUserPrompt": "kannst du einmal die komplette ui übersetzen und n language switch einbauen ?",
+      "classification": "changed_course",
+      "similarity": 0.10869565217391304,
+      "timestamp": "2026-06-13T18:03:40.130Z"
+    }
+  ],
+  "turnsSinceLastStalenessCheck": 2
+}

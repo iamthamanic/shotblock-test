@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "019ec224-b765-7360-931d-60872e7d5112",
+  "sessionFile": "/Users/halteverbotsocialmacpro/.pi/agent/sessions/--Users-halteverbotsocialmacpro-Desktop-arsvivai-2-DEV-PROJEKTE-shotblock--/2026-06-13T18-00-46-695Z_019ec224-b765-7360-931d-60872e7d5112.jsonl",
+  "cwd": "/Users/halteverbotsocialmacpro/Desktop/arsvivai/2-DEV-PROJEKTE/shotblock",
+  "ignoreLegacyPiSessionEntries": true,
+  "legacyMigration": {
+    "performedAt": "2026-06-13T18:00:50.274Z",
+    "importedLegacyEntries": false,
+    "legacyStateEntryCount": 0,
+    "legacyUsageEntryCount": 0,
+    "note": "Legacy suggester-state/suggester-usage pi session entries were imported once into extension-owned storage and are ignored afterwards."
+  }
+}

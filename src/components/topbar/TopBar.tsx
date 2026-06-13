@@ -11,15 +11,16 @@ import { fileToPanoramaDataUrl } from '../../lib/panorama';
 import { useStore } from '../../state/store';
 import { captureAllCameras } from '../preview/captureAll';
 import { exportReferencePack } from '../preview/referencePack';
+import { useTranslation } from '../../i18n';
 import type { OverlayFlags } from '../../lib/types';
 
-const OVERLAY_KEYS: Array<{ key: keyof OverlayFlags; label: string }> = [
-  { key: 'thirds', label: '三分线' },
-  { key: 'safe', label: '安全框' },
-  { key: 'axis', label: '180°' },
-  { key: 'eyelines', label: '视线' },
-  { key: 'paths', label: '路径' },
-  { key: 'labels', label: '标签' },
+const OVERLAY_KEYS: Array<{ key: keyof OverlayFlags; labelKey: string }> = [
+  { key: 'thirds', labelKey: 'overlayThirds' },
+  { key: 'safe', labelKey: 'overlaySafe' },
+  { key: 'axis', labelKey: 'overlayAxis' },
+  { key: 'eyelines', labelKey: 'overlayEyelines' },
+  { key: 'paths', labelKey: 'overlayPaths' },
+  { key: 'labels', labelKey: 'overlayLabels' },
 ];
 
 function Menu({
@@ -111,6 +112,7 @@ function Menu({
 }
 
 export function TopBar() {
+  const { t, lang, setLang } = useTranslation();
   const scene = useStore((s) => s.scene);
   const setScene = useStore((s) => s.setScene);
   const shots = useStore((s) => s.shots);
@@ -152,6 +154,15 @@ export function TopBar() {
     }
   };
 
+  const OVERLAY_LABELS = [
+    t('overlayThirds') as string,
+    t('overlaySafe') as string,
+    t('overlayAxis') as string,
+    t('overlayEyelines') as string,
+    t('overlayPaths') as string,
+    t('overlayLabels') as string,
+  ];
+
   return (
     <header className="topbar">
       <div className="brand">
@@ -159,12 +170,12 @@ export function TopBar() {
       </div>
 
       <Menu
-        label="文件"
+        label={t('file') as string}
         items={[
-          { label: '新建项目', onClick: newProject },
-          { label: '载入示例项目', onClick: loadSample },
+          { label: t('newProject') as string, onClick: newProject },
+          { label: t('loadSample') as string, onClick: loadSample },
           {
-            label: '导出项目 JSON',
+            label: t('exportProject') as string,
             onClick: () =>
               downloadText(
                 `${scene.projectName.replace(/[^\w-]+/g, '_') || 'shotblock'}.json`,
@@ -172,37 +183,37 @@ export function TopBar() {
                 'application/json',
               ),
           },
-          { label: '导入项目 JSON…', onClick: () => fileRef.current?.click() },
-          { label: '设置 720° 全景…', onClick: () => panoRef.current?.click() },
+          { label: `${t('importProject') as string}…`, onClick: () => fileRef.current?.click() },
+          { label: t('setPanorama') as string, onClick: () => panoRef.current?.click() },
           {
-            label: '清除全景',
+            label: t('clearPanorama') as string,
             disabled: !scene.envPanorama,
             onClick: () => setScene({ envPanorama: '' }),
           },
         ]}
       />
       <Menu
-        label="导出"
+        label={t('exportLabel') as string}
         items={[
-          { label: 'AI 提示词…', onClick: () => setExportOpen(true) },
+          { label: `${t('aiPrompts') as string}…`, onClick: () => setExportOpen(true) },
           {
-            label: capturingAll ? '截取中…' : '全机位一键上板',
+            label: capturingAll ? (t('captureAllCapturing') as string) : (t('captureAll') as string),
             disabled: capturingAll || cameraCount === 0,
             onClick: handleCaptureAll,
           },
           {
-            label: packing ? '打包中…' : '一致性参考包 (.zip)',
+            label: packing ? (t('referencePackPacking') as string) : (t('referencePack') as string),
             disabled: packing || cameraCount === 0,
             onClick: handleReferencePack,
           },
           {
-            label: '可打印分镜表',
+            label: t('printableSheet') as string,
             disabled: shots.length === 0,
             onClick: () =>
               openPrintableSheet(storyboardSheetHTML(shots, scene, scene.targetModel)),
           },
           {
-            label: '提示词 .md',
+            label: t('promptsMd') as string,
             disabled: shots.length === 0,
             onClick: () =>
               downloadText(
@@ -212,7 +223,7 @@ export function TopBar() {
               ),
           },
           {
-            label: '镜头清单 JSON (Agent)',
+            label: t('shotListJSON') as string,
             disabled: shots.length === 0,
             onClick: () =>
               downloadText(
@@ -251,28 +262,28 @@ export function TopBar() {
         }}
       />
 
-      <div className="seg" role="group" aria-label="视图模式">
+      <div className="seg" role="group" aria-label={`${t('viewMode3d') as string} / ${t('viewModeTop') as string}`}>
         <button className={viewMode === '3d' ? 'active' : ''} onClick={() => setViewMode('3d')}>
           3D
         </button>
         <button className={viewMode === 'top' ? 'active' : ''} onClick={() => setViewMode('top')}>
-          俯视
+          {t('viewModeTop') as string}
         </button>
       </div>
-      <div className="seg" role="group" aria-label="操作模式">
+      <div className="seg" role="group" aria-label={`${t('modeMove') as string} / ${t('modeRotate') as string}`}>
         <button className={gizmoMode === 'move' ? 'active' : ''} onClick={() => setGizmoMode('move')}>
-          移动
+          {t('modeMove') as string}
         </button>
         <button className={gizmoMode === 'rotate' ? 'active' : ''} onClick={() => setGizmoMode('rotate')}>
-          旋转
+          {t('modeRotate') as string}
         </button>
       </div>
 
       <select
         value={scene.aspectId}
         onChange={(e) => setScene({ aspectId: e.target.value })}
-        aria-label="成片画幅"
-        title="成片画幅"
+        aria-label={t('aspectRatio') as string}
+        title={t('aspectRatio') as string}
       >
         {ASPECT_PRESETS.map((a) => (
           <option key={a.id} value={a.id}>
@@ -282,23 +293,36 @@ export function TopBar() {
       </select>
 
       <div className="overlay-chips adv">
-        {OVERLAY_KEYS.map(({ key, label }) => (
+        {OVERLAY_KEYS.map(({ key }, i) => (
           <button
             key={key}
             className={`chip ${overlays[key] ? 'active' : ''}`}
             onClick={() => toggleOverlay(key)}
           >
-            {label}
+            {OVERLAY_LABELS[i]}
           </button>
         ))}
       </div>
 
       <span className="spacer" />
+
+      <select
+        className="lang-select"
+        value={lang}
+        onChange={(e) => setLang(e.target.value as 'de' | 'en' | 'zh')}
+        aria-label={t('langLabel') as string}
+        title={t('langLabel') as string}
+      >
+        <option value="de">{t('langDe') as string}</option>
+        <option value="en">{t('langEn') as string}</option>
+        <option value="zh">{t('langZh') as string}</option>
+      </select>
+
       <button className="btn" onClick={() => setPlayerOpen(true)} disabled={shots.length === 0}>
-        ▶ 动态分镜
+        ▶ {t('animaticBtn') as string}
       </button>
       <button className="btn btn-accent" onClick={() => setExportOpen(true)}>
-        导出
+        {t('exportBtn') as string}
       </button>
     </header>
   );
